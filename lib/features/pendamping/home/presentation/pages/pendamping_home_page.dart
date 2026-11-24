@@ -1,33 +1,31 @@
+
 import 'package:flutter/material.dart';
+
+import '../../../../../shared/models/pendamping_profile_store.dart';
+
 import '../../data/pendampingan_dummy.dart';
 import '../home_style.dart';
-import '../widgets/home_app_bar.dart';
 import '../widgets/home_background.dart';
-import '../widgets/home_empty_state.dart';
-import '../widgets/jadwal_perkuliahan_button.dart';
 import '../widgets/next_session_card.dart';
 import '../widgets/ongoing_session_card.dart';
 import '../widgets/stat_card.dart';
 
 /// Halaman Beranda Pendamping.
-/// - Kondisi kosong (belum isi jadwal): angka "-", tombol Jadwal
-///   Perkuliahan, dan ilustrasi "Jadwal tidak tersedia".
-/// - Kondisi terisi: riwayat + kartu pendampingan.
-/// - Tidak membuat Drawer/sidebar (milik anggota lain).
-class PendampingHomePage extends StatefulWidget {
-  /// Dipanggil saat ikon hamburger ditekan (sambungkan ke sidebar tim).
+///
+/// Integrasi:
+/// - Nama mengikuti PendampingProfileStore.
+/// - Sidebar menggunakan PendampingHomeShell.
+/// - Navigasi kartu menggunakan callback dari main.dart.
+/// - Tetap mendukung preview mandiri.
+class PendampingHomePage extends StatelessWidget {
+  /// Callback tombol hamburger jika memakai AppBar sendiri.
   final VoidCallback? onMenuTap;
 
-  /// false jika halaman ini dipasang di dalam layout yang sudah punya AppBar.
+  /// Gunakan false jika dibungkus PendampingHomeShell
+  /// agar tidak muncul dua AppBar.
   final bool showAppBar;
 
-  /// Kondisi awal. false = baru login, jadwal belum diisi.
-  final bool initialHasJadwal;
-
-  /// Dipanggil saat "Jadwal Perkuliahan" ditekan. Harus membuka halaman
-  /// jadwal kegiatan dan mengembalikan `true` jika jadwal sudah terisi.
-  final Future<bool?> Function(BuildContext context)? onJadwalPerkuliahanTap;
-
+  // CALLBACK NAVIGASI
   final VoidCallback? onAkanDatangTap;
   final VoidCallback? onBerlangsungTap;
   final VoidCallback? onSelesaiTap;
@@ -38,8 +36,6 @@ class PendampingHomePage extends StatefulWidget {
     super.key,
     this.onMenuTap,
     this.showAppBar = true,
-    this.initialHasJadwal = false,
-    this.onJadwalPerkuliahanTap,
     this.onAkanDatangTap,
     this.onBerlangsungTap,
     this.onSelesaiTap,
@@ -48,87 +44,133 @@ class PendampingHomePage extends StatefulWidget {
   });
 
   @override
-  State<PendampingHomePage> createState() => _PendampingHomePageState();
-}
-
-class _PendampingHomePageState extends State<PendampingHomePage> {
-  late bool _hasJadwal = widget.initialHasJadwal;
-
-  Future<void> _openJadwal() async {
-    final open = widget.onJadwalPerkuliahanTap;
-    if (open == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-          content: Text('Halaman jadwal belum terhubung'),
-        ));
-      return;
-    }
-    final filled = await open(context);
-    if (filled == true && mounted) {
-      setState(() => _hasJadwal = true);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
+    // DATA RIWAYAT PENDAMPINGAN
     final riwayat = PendampingHomeDummy.riwayat;
-    final filled = _hasJadwal;
 
     return Scaffold(
       backgroundColor: HomeColors.white,
-      appBar: widget.showAppBar
-          ? HomeAppBar(onMenuTap: widget.onMenuTap, showLogo: !filled)
+
+      // APPBAR HANYA UNTUK PREVIEW MANDIRI
+      appBar: showAppBar
+          ? AppBar(
+              backgroundColor: HomeColors.lightBlue,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              leading: IconButton(
+                icon: const Icon(
+                  Icons.menu,
+                  color: HomeColors.navy,
+                  size: 28,
+                ),
+                onPressed: onMenuTap,
+              ),
+            )
           : null,
+
       body: LayoutBuilder(
         builder: (context, constraints) {
           return SafeArea(
-            top: !widget.showAppBar,
+            top: !showAppBar,
             bottom: false,
+
             child: SingleChildScrollView(
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                // Menjaga tinggi halaman agar dekorasi
+                // background tetap mengikuti tinggi layar.
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight,
+                ),
+
                 child: Stack(
                   children: [
-                    const Positioned.fill(child: HomeBackground()),
+                    // BACKGROUND ASLI BERANDA
+                    const Positioned.fill(
+                      child: HomeBackground(),
+                    ),
+
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+                      padding: const EdgeInsets.fromLTRB(
+                        20,
+                        24,
+                        20,
+                        32,
+                      ),
+
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+
                         children: [
-                          Text('Halo, ${PendampingHomeDummy.namaPendamping}!',
-                              style: HomeText.greeting),
+                          // ==========================
+                          // SAPAAN PENDAMPING
+                          // ==========================
+                          AnimatedBuilder(
+                            animation:
+                                PendampingProfileStore.instance,
+                            builder: (context, _) {
+                              final nama =
+                                  PendampingProfileStore
+                                      .instance.nama.trim();
+
+                              final namaTampil = nama.isEmpty
+                                  ? PendampingHomeDummy
+                                      .namaPendamping
+                                  : nama;
+
+                              return Text(
+                                'Halo, $namaTampil!',
+                                style: HomeText.greeting,
+                              );
+                            },
+                          ),
+
                           const SizedBox(height: 6),
+
                           Text(
                             'Kamu telah berkomitmen dalam ketersediaan sebagai '
                             'pendamping mahasiswa difabel yang dinaungi oleh '
                             'Pusat Layanan Disabilitas (PLD).',
                             style: HomeText.body,
                           ),
+
                           const SizedBox(height: 24),
-                          Text('Riwayat Pendampingan',
-                              style: HomeText.sectionTitle),
+
+                          // ==========================
+                          // RIWAYAT PENDAMPINGAN
+                          // ==========================
+                          Text(
+                            'Riwayat Pendampingan',
+                            style: HomeText.sectionTitle,
+                          ),
+
                           const SizedBox(height: 12),
+
                           Row(
                             children: [
+                              // AKAN DATANG
                               Expanded(
                                 child: StatCard(
                                   icon: Icons.event_available,
-                                  count: filled ? riwayat.akanDatang : null,
+                                  count: riwayat.akanDatang,
                                   label: 'Akan Datang',
                                   background: HomeColors.white,
                                   iconColor: HomeColors.blue,
-                                  iconBackground: HomeColors.lightBlue,
+                                  iconBackground:
+                                      HomeColors.lightBlue,
                                   textColor: HomeColors.navy,
                                   countColor: HomeColors.blue,
-                                  onTap: widget.onAkanDatangTap,
+                                  onTap: onAkanDatangTap,
                                 ),
                               ),
+
                               const SizedBox(width: 12),
+
+                              // BERLANGSUNG
                               Expanded(
                                 child: StatCard(
                                   icon: Icons.play_arrow_rounded,
-                                  count: filled ? riwayat.berlangsung : null,
+                                  count: riwayat.berlangsung,
                                   label: 'Berlangsung',
                                   background: HomeColors.white,
                                   iconColor: HomeColors.orange,
@@ -137,14 +179,17 @@ class _PendampingHomePageState extends State<PendampingHomePage> {
                                   textColor: HomeColors.orange,
                                   countColor: HomeColors.orange,
                                   showDot: true,
-                                  onTap: widget.onBerlangsungTap,
+                                  onTap: onBerlangsungTap,
                                 ),
                               ),
+
                               const SizedBox(width: 12),
+
+                              // SELESAI
                               Expanded(
                                 child: StatCard(
                                   icon: Icons.check_circle_outline,
-                                  count: filled ? riwayat.selesai : null,
+                                  count: riwayat.selesai,
                                   label: 'Selesai',
                                   background: HomeColors.navy,
                                   iconColor: HomeColors.white,
@@ -152,40 +197,49 @@ class _PendampingHomePageState extends State<PendampingHomePage> {
                                       HomeColors.white.withAlpha(30),
                                   textColor: HomeColors.white,
                                   countColor: HomeColors.white,
-                                  onTap: widget.onSelesaiTap,
+                                  onTap: onSelesaiTap,
                                 ),
                               ),
                             ],
                           ),
-                          if (!filled) ...[
-                            const SizedBox(height: 24),
-                            JadwalPerkuliahanButton(onTap: _openJadwal),
-                            const SizedBox(height: 24),
-                            Text('Pendampingan Sedang Berlangsung',
-                                style: HomeText.sectionTitle
-                                    .copyWith(fontSize: 16)),
-                            const SizedBox(height: 8),
-                            const Center(child: HomeEmptyState()),
-                          ] else ...[
-                            const SizedBox(height: 28),
-                            Text('Pendampingan Sedang Berlangsung',
-                                style: HomeText.sectionTitle
-                                    .copyWith(fontSize: 16)),
-                            const SizedBox(height: 14),
-                            OngoingSessionCard(
-                              item: PendampingHomeDummy.berlangsung,
-                              onDetailTap: widget.onOngoingDetailTap,
+
+                          const SizedBox(height: 28),
+
+                          // ==========================
+                          // PENDAMPINGAN BERLANGSUNG
+                          // ==========================
+                          Text(
+                            'Pendampingan Sedang Berlangsung',
+                            style: HomeText.sectionTitle.copyWith(
+                              fontSize: 16,
                             ),
-                            const SizedBox(height: 28),
-                            Text('Pendampingan Selanjutnya',
-                                style: HomeText.sectionTitle
-                                    .copyWith(fontSize: 16)),
-                            const SizedBox(height: 14),
-                            NextSessionCard(
-                              item: PendampingHomeDummy.selanjutnya,
-                              onDetailTap: widget.onNextDetailTap,
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          OngoingSessionCard(
+                            item: PendampingHomeDummy.berlangsung,
+                            onDetailTap: onOngoingDetailTap,
+                          ),
+
+                          const SizedBox(height: 28),
+
+                          // ==========================
+                          // PENDAMPINGAN SELANJUTNYA
+                          // ==========================
+                          Text(
+                            'Pendampingan Selanjutnya',
+                            style: HomeText.sectionTitle.copyWith(
+                              fontSize: 16,
                             ),
-                          ],
+                          ),
+
+                          const SizedBox(height: 14),
+
+                          NextSessionCard(
+                            item: PendampingHomeDummy.selanjutnya,
+                            onDetailTap: onNextDetailTap,
+                          ),
                         ],
                       ),
                     ),
