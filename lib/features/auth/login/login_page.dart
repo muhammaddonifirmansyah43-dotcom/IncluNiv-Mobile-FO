@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/app_logo.dart';
 import '../../../shared/widgets/app_illustration.dart';
-import '../../../shared/models/demo_auth_store.dart';
 import '../register/register_page.dart';
-
+import '../../../services/auth_service.dart';
+import '../../../core/api/api_client.dart';
 // =============================================
 // WARNA APLIKASI
 // =============================================
@@ -168,84 +168,121 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _nimController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+ 
 
   bool _obscurePassword = true;
   bool _rememberMe = false;
+  bool _isLoading = false;
 
-  String? _nimError;
+  String? _emailError;
   String? _passwordError;
   String? _loginError;
 
   @override
   void dispose() {
-    _nimController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
-
   // =========================================
   // VALIDASI DAN PROSES LOGIN
   // =========================================
 
-  void _login(String role) {
-    FocusScope.of(context).unfocus();
+ 
 
-    final nim = _nimController.text.trim();
-    final password = _passwordController.text;
 
-    setState(() {
-      _nimError = nim.isEmpty
-          ? 'Wajib diisi'
-          : !RegExp(r'^\d+$').hasMatch(nim)
-              ? 'NIM harus berupa angka'
-              : null;
+Future<void> _login(String selectedRole) async {
+  if (_isLoading) return;
 
-      _passwordError = password.isEmpty
-          ? 'Wajib diisi'
-          : null;
+  final email = _emailController.text.trim();
+  final password = _passwordController.text;
 
-      _loginError = null;
-    });
+  // Validasi input
+  setState(() {
+    _emailError = email.isEmpty
+        ? 'Email wajib diisi'
+        : !RegExp(
+            r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
+          ).hasMatch(email)
+            ? 'Format email tidak valid'
+            : null;
 
-    if (_nimError != null ||
-        _passwordError != null) {
-      return;
-    }
+    _passwordError =
+        password.isEmpty ? 'Password wajib diisi' : null;
 
-    // MEMERIKSA AKUN DARI REGISTER
-    final isValid = DemoAuthStore.instance.canLogin(
-      nim,
-      password,
-      role,
-    );
+    _loginError = null;
+  });
 
-    if (!isValid) {
-      setState(() {
-        _loginError = 'Username atau password salah';
-      });
-      return;
-    }
+  if (_emailError != null ||
+      _passwordError != null) {
+    return;
+  }
 
-    // JIKA DIGUNAKAN MELALUI MAIN.DART
-    // CALLBACK MENGARAHKAN KE BERANDA AKTOR
+  FocusScope.of(context).unfocus();
+
+  setState(() {
+    _isLoading = true;
+  });
+
+  try {
+    // Login melalui backend Express
+    final expectedRole =
+    selectedRole == 'Mahasiswa Disabilitas'
+        ? 'STUDENT'
+        : 'MENTOR';
+
+await AuthService.login(
+  email: email,
+  password: password,
+  expectedRole: expectedRole,
+);
+
+    if (!mounted) return;
+
+    // Role yang dikirim backend
+    
+
+    // Sesuaikan dengan tombol login yang dipilih
+
+
+    // Login berhasil
     if (widget.onLoginSuccess != null) {
-      widget.onLoginSuccess!(role);
+      widget.onLoginSuccess!(selectedRole);
       return;
     }
 
-    // JIKA DIJALANKAN VIA PREVIEW LOGIN
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: _AuthColors.navy,
         content: Text(
-          'Simulasi login sebagai $role berhasil. '
-          'Beranda belum dihubungkan pada preview ini.',
+          'Login sebagai $selectedRole berhasil.',
         ),
       ),
     );
+  } on ApiException catch (error) {
+    if (!mounted) return;
+
+    setState(() {
+      _loginError = error.message;
+    });
+  } catch (error) {
+    if (!mounted) return;
+
+    setState(() {
+      _loginError =
+          'Login gagal. Periksa koneksi atau data akun.';
+    });
+  } finally {
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
+}
+
 
   // =========================================
   // NAVIGASI KE REGISTER
@@ -287,17 +324,18 @@ class _LoginPageState extends State<LoginPage> {
   // KOMPONEN INPUT LOGIN
   // =========================================
 
-  Widget _input({
-    required String label,
-    required String hint,
-    required TextEditingController controller,
-    required IconData icon,
-    required String? error,
-    required ValueChanged<String> onChanged,
-    bool obscure = false,
-    Widget? suffix,
-    TextInputType type = TextInputType.text,
-  }) {
+ Widget _input({
+  required String label,
+  required String hint,
+  required TextEditingController controller,
+  required IconData icon,
+  required String? error,
+  required ValueChanged<String> onChanged,
+  bool obscure = false,
+  Widget? suffix,
+  TextInputType type = TextInputType.text,
+
+}) {
     final hasError = error != null;
 
     return Column(
@@ -336,10 +374,17 @@ class _LoginPageState extends State<LoginPage> {
         SizedBox(
           height: 47,
           child: TextField(
-            controller: controller,
-            keyboardType: type,
-            obscureText: obscure,
-            onChanged: onChanged,
+ 
+  controller: controller,
+
+  // Tambahan agar input tetap bisa diedit.
+  enabled: true,
+  readOnly: false,
+  enableInteractiveSelection: true,
+
+  keyboardType: type,
+  obscureText: obscure,
+  onChanged: onChanged,
             style: const TextStyle(
               fontSize: 12,
               color: _AuthColors.navy,
@@ -414,7 +459,7 @@ class _LoginPageState extends State<LoginPage> {
       width: double.infinity,
       height: 45,
       child: ElevatedButton(
-        onPressed: onPressed,
+        onPressed: _isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor:
               const Color(0xFF0057BF),
@@ -484,15 +529,15 @@ class _LoginPageState extends State<LoginPage> {
 
           // INPUT NIM
           _input(
-            label: 'NIM (Nomor Induk Mahasiswa)',
-            hint: 'Contoh: 215150200111001',
-            controller: _nimController,
+            label: 'Email',
+            hint: 'Contoh: nama_anda@student.ub.ac.id',
+            controller: _emailController,
             icon: Icons.badge_outlined,
-            type: TextInputType.number,
-            error: _nimError,
+            type: TextInputType.emailAddress,
+            error: _emailError,
             onChanged: (_) {
               setState(() {
-                _nimError = null;
+                _emailError = null;
                 _loginError = null;
               });
             },
