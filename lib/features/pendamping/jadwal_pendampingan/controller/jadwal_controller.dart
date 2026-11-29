@@ -1,9 +1,10 @@
-﻿
 import 'package:flutter/foundation.dart';
 
 import '../../../../shared/models/demo_auth_store.dart';
 import '../../../../services/assignment_service.dart';
+import '../../../../services/attendance_service.dart';
 import '../data/jadwal_dummy.dart';
+import '../data/attendance_history_item.dart';
 
 /// Penyimpanan data jadwal pendampingan.
 ///
@@ -12,15 +13,15 @@ import '../data/jadwal_dummy.dart';
 class JadwalDataStore extends ChangeNotifier {
   JadwalDataStore._();
 
-  static final JadwalDataStore instance =
-      JadwalDataStore._();
+  static final JadwalDataStore instance = JadwalDataStore._();
 
-  final List<JadwalItem> _demoItems =
-      List<JadwalItem>.of(JadwalDummy.items);
+  final List<JadwalItem> _demoItems = List<JadwalItem>.of(JadwalDummy.items);
 
   final List<JadwalItem> _newAccountItems = [];
 
   final List<JadwalItem> _backendItems = [];
+
+  final List<AttendanceHistoryItem> _backendAttendanceHistory = [];
 
   bool _backendLoaded = false;
 
@@ -28,12 +29,10 @@ class JadwalDataStore extends ChangeNotifier {
 
   /// Mengambil penugasan pendamping dari backend.
   Future<void> loadBackendAssignments() async {
-    final response =
-        await AssignmentService.getMyAssignments();
+    final response = await AssignmentService.getMyAssignments();
 
     final assignments = response
-        .where((item) =>
-            item['status']?.toString() != 'CANCELLED')
+        .where((item) => item['status']?.toString() != 'CANCELLED')
         .map(JadwalItem.fromJson)
         .toList();
 
@@ -44,6 +43,23 @@ class JadwalDataStore extends ChangeNotifier {
     _backendLoaded = true;
 
     notifyListeners();
+  }
+
+  /// Mengambil riwayat pelaksanaan dari backend.
+  Future<void> loadBackendAttendanceHistory() async {
+    final response = await AttendanceService.getMyAttendanceHistory();
+
+    final history = response.map(AttendanceHistoryItem.fromJson).toList();
+
+    _backendAttendanceHistory
+      ..clear()
+      ..addAll(history);
+
+    notifyListeners();
+  }
+
+  List<JadwalItem> attendanceHistoryItems() {
+    return _backendAttendanceHistory.map((item) => item.jadwalItem).toList();
   }
 
   List<JadwalItem> itemsFor({
@@ -74,24 +90,12 @@ class JadwalDataStore extends ChangeNotifier {
     ).where((item) => item.status == status).length;
   }
 
-
-  void konfirmasiKehadiran(
-    String id, {
-    required bool isNewAccount,
-  }) {
-    _move(
-      id,
-      JadwalStatus.selesai,
-      isNewAccount: isNewAccount,
-    );
+  void konfirmasiKehadiran(String id, {required bool isNewAccount}) {
+    _move(id, JadwalStatus.selesai, isNewAccount: isNewAccount);
   }
 
-  void ajukanPerizinan(
-    String id, {
-    required bool isNewAccount,
-  }) {
-    final source =
-        isNewAccount ? _newAccountItems : _demoItems;
+  void ajukanPerizinan(String id, {required bool isNewAccount}) {
+    final source = isNewAccount ? _newAccountItems : _demoItems;
 
     final oldLength = source.length;
 
@@ -102,21 +106,14 @@ class JadwalDataStore extends ChangeNotifier {
     }
   }
 
-  void _move(
-    String id,
-    JadwalStatus target, {
-    required bool isNewAccount,
-  }) {
-    final source =
-        isNewAccount ? _newAccountItems : _demoItems;
+  void _move(String id, JadwalStatus target, {required bool isNewAccount}) {
+    final source = isNewAccount ? _newAccountItems : _demoItems;
 
-    final index =
-        source.indexWhere((item) => item.id == id);
+    final index = source.indexWhere((item) => item.id == id);
 
     if (index < 0) return;
 
-    source[index] =
-        source[index].copyWith(status: target);
+    source[index] = source[index].copyWith(status: target);
 
     notifyListeners();
   }
@@ -128,18 +125,15 @@ class JadwalController extends ChangeNotifier {
     List<JadwalItem>? initialItems,
     JadwalStatus initialTab = JadwalStatus.akanDatang,
     bool? isNewAccount,
-  })  : _localItems = initialItems == null
-            ? null
-            : List<JadwalItem>.of(initialItems),
-        _isNewAccount = isNewAccount ??
-            DemoAuthStore.instance.isNewPendampingLogin,
-        _isBackendAccount =
-            DemoAuthStore.instance.isBackendPendampingLogin,
-        _tab = initialTab {
+  }) : _localItems = initialItems == null
+           ? null
+           : List<JadwalItem>.of(initialItems),
+       _isNewAccount =
+           isNewAccount ?? DemoAuthStore.instance.isNewPendampingLogin,
+       _isBackendAccount = DemoAuthStore.instance.isBackendPendampingLogin,
+       _tab = initialTab {
     if (_localItems == null) {
-      JadwalDataStore.instance.addListener(
-        _onStoreChanged,
-      );
+      JadwalDataStore.instance.addListener(_onStoreChanged);
 
       if (_isBackendAccount) {
         loadBackendAssignments();
@@ -173,11 +167,21 @@ class JadwalController extends ChangeNotifier {
     );
   }
 
-  List<JadwalItem> get visibleItems =>
-      _items.where((item) => item.status == _tab).toList();
+  List<JadwalItem> get visibleItems {
+    final items = _isBackendAccount && _tab == JadwalStatus.selesai
+        ? JadwalDataStore.instance.attendanceHistoryItems()
+        : _items;
 
-  int count(JadwalStatus status) =>
-      _items.where((item) => item.status == status).length;
+    return items.where((item) => item.status == _tab).toList();
+  }
+
+  int count(JadwalStatus status) {
+    if (_isBackendAccount && status == JadwalStatus.selesai) {
+      return JadwalDataStore.instance.attendanceHistoryItems().length;
+    }
+
+    return _items.where((item) => item.status == status).length;
+  }
 
   /// Memuat daftar penugasan dari backend.
   Future<void> loadBackendAssignments() async {
@@ -188,7 +192,10 @@ class JadwalController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await JadwalDataStore.instance.loadBackendAssignments();
+      await Future.wait([
+        JadwalDataStore.instance.loadBackendAssignments(),
+        JadwalDataStore.instance.loadBackendAttendanceHistory(),
+      ]);
     } catch (e) {
       _loadError = e.toString();
     } finally {
@@ -225,34 +232,24 @@ class JadwalController extends ChangeNotifier {
 
   void ajukanPerizinan(String id) {
     if (_localItems != null) {
-      _localItems.removeWhere(
-        (item) => item.id == id,
-      );
+      _localItems.removeWhere((item) => item.id == id);
       notifyListeners();
       return;
     }
 
     if (_isBackendAccount) return;
 
-    JadwalDataStore.instance.ajukanPerizinan(
-      id,
-      isNewAccount: _isNewAccount,
-    );
+    JadwalDataStore.instance.ajukanPerizinan(id, isNewAccount: _isNewAccount);
   }
 
-  void _moveLocal(
-    String id,
-    JadwalStatus target,
-  ) {
+  void _moveLocal(String id, JadwalStatus target) {
     final items = _localItems!;
 
-    final index =
-        items.indexWhere((item) => item.id == id);
+    final index = items.indexWhere((item) => item.id == id);
 
     if (index < 0) return;
 
-    items[index] =
-        items[index].copyWith(status: target);
+    items[index] = items[index].copyWith(status: target);
 
     _tab = target;
     notifyListeners();
@@ -265,13 +262,9 @@ class JadwalController extends ChangeNotifier {
   @override
   void dispose() {
     if (_localItems == null) {
-      JadwalDataStore.instance.removeListener(
-        _onStoreChanged,
-      );
+      JadwalDataStore.instance.removeListener(_onStoreChanged);
     }
 
     super.dispose();
   }
 }
-
-
