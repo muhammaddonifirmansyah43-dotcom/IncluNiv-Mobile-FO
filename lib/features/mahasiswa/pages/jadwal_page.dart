@@ -27,17 +27,100 @@ class _JadwalPageState extends State<JadwalPage> {
   void initState() {
     super.initState();
     _tab = widget.tabAwal;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      JadwalStore.instance.muatJadwal();
+    });
   }
 
   Future<void> _tambah() async {
     final hasil = await Navigator.of(context).push<Jadwal>(
       MaterialPageRoute<Jadwal>(builder: (_) => const JadwalFormPage()),
     );
+
     if (!mounted || hasil == null) return;
+
     setState(() => _tab = hasil.statusPada(DateTime.now()));
+
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Jadwal berhasil disimpan')));
+  }
+
+  Future<void> _konfirmasiHapus(Jadwal jadwal) async {
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFEFF0),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.delete_outline_rounded,
+                color: Color(0xFFFF7417),
+                size: 30,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Hapus Jadwal?',
+              style: TextStyle(
+                fontFamily: MhsText.fontFamily,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: MhsColors.navy,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Apakah kamu yakin ingin menghapus jadwal '
+              '${jadwal.mataKuliah}? Jadwal yang dihapus tidak dapat dikembalikan.',
+              textAlign: TextAlign.center,
+              style: MhsText.body,
+            ),
+          ],
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF7417),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Ya, Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi != true || !mounted) return;
+
+    try {
+      await JadwalStore.instance.hapus(jadwal.id);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Jadwal berhasil dihapus')));
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal menghapus jadwal: $e')));
+    }
   }
 
   @override
@@ -49,9 +132,6 @@ class _JadwalPageState extends State<JadwalPage> {
       builder: (context, _) {
         final daftar = store.daftar(_tab);
         final tabKosong = daftar.isEmpty;
-
-        // Tombol "Tambah" di ilustrasi hanya untuk kondisi belum ada jadwal
-        // sama sekali. Kalau hanya satu tab yang kosong, cukup ilustrasi.
         final belumAdaJadwal = store.kosong;
 
         return Scaffold(
@@ -70,7 +150,6 @@ class _JadwalPageState extends State<JadwalPage> {
                 ),
           body: Column(
             children: [
-              // Tanpa judul; logo IncluNiv di kanan sesuai desain.
               const MhsSubAppBar(logoDiKanan: true),
               Expanded(
                 child: ListView(
@@ -127,7 +206,12 @@ class _JadwalPageState extends State<JadwalPage> {
                       for (final j in daftar)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 14),
-                          child: JadwalDetailCard(jadwal: j),
+                          child: JadwalDetailCard(
+                            jadwal: j,
+                            onHapus: _tab == JadwalStatus.akanDatang
+                                ? () => _konfirmasiHapus(j)
+                                : null,
+                          ),
                         ),
                   ],
                 ),

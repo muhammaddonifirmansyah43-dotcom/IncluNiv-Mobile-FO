@@ -1,7 +1,7 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/format_waktu.dart';
 import '../core/mhs_colors.dart';
 import '../data/jadwal_model.dart';
 
@@ -86,17 +86,19 @@ const BoxDecoration _kartuDecoration = BoxDecoration(
 
 /// Kartu lengkap (halaman Jadwal Pendampingan).
 class JadwalDetailCard extends StatelessWidget {
-  const JadwalDetailCard({super.key, required this.jadwal});
+  const JadwalDetailCard({
+    super.key,
+    required this.jadwal,
+    this.onHapus,
+  });
 
   final Jadwal jadwal;
+  final VoidCallback? onHapus;
 
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[
-      _InfoRow(
-        icon: Icons.calendar_today_outlined,
-        text: formatTanggal(jadwal.tanggalMulai),
-      ),
+      _InfoRow(icon: Icons.calendar_today_outlined, text: jadwal.hari),
       _InfoRow(icon: Icons.place_outlined, text: jadwal.lokasi),
       if (jadwal.dosen != null)
         _InfoRow(
@@ -134,6 +136,28 @@ class JadwalDetailCard extends StatelessWidget {
           const Text('Pendamping', style: MhsText.section),
           const SizedBox(height: 8),
           PendampingTile(pendamping: jadwal.pendamping),
+
+          if (onHapus != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                onPressed: onHapus,
+                tooltip: 'Hapus jadwal',
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(
+                  minWidth: 36,
+                  minHeight: 36,
+                ),
+                padding: EdgeInsets.zero,
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Color(0xFFFF7417),
+                  size: 22,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -146,10 +170,12 @@ class JadwalRingkasCard extends StatelessWidget {
     super.key,
     required this.jadwal,
     required this.onLihatDetail,
+    required this.onHapus,
   });
 
   final Jadwal jadwal;
   final VoidCallback onLihatDetail;
+  final VoidCallback onHapus;
 
   @override
   Widget build(BuildContext context) {
@@ -183,8 +209,7 @@ class JadwalRingkasCard extends StatelessWidget {
               children: [
                 _InfoRow(
                   icon: Icons.calendar_today_outlined,
-                  text:
-                      '${formatTanggal(jadwal.tanggalMulai)}  •  ${jadwal.rentangJam}',
+                  text: '${jadwal.hari}  •  ${jadwal.rentangJam}',
                 ),
                 const SizedBox(height: 8),
                 _InfoRow(icon: Icons.place_outlined, text: jadwal.lokasi),

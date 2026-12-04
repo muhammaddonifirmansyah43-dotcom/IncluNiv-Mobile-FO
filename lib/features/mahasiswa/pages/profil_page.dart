@@ -1,7 +1,6 @@
-
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+
+import '../../../core/api/api_config.dart';
 
 import '../core/mhs_colors.dart';
 import '../data/profil_store.dart';
@@ -19,12 +18,10 @@ class ProfilMahasiswaPage extends StatefulWidget {
   const ProfilMahasiswaPage({super.key});
 
   @override
-  State<ProfilMahasiswaPage> createState() =>
-      _ProfilMahasiswaPageState();
+  State<ProfilMahasiswaPage> createState() => _ProfilMahasiswaPageState();
 }
 
-class _ProfilMahasiswaPageState
-    extends State<ProfilMahasiswaPage> {
+class _ProfilMahasiswaPageState extends State<ProfilMahasiswaPage> {
   final ProfilStore _store = ProfilStore.instance;
 
   @override
@@ -34,7 +31,8 @@ class _ProfilMahasiswaPageState
     // Mendengarkan perubahan data dari ProfilStore.
     _store.addListener(_refresh);
 
-    
+    // Mengambil profil mahasiswa dari backend.
+    _store.ambilProfil();
   }
 
   void _refresh() {
@@ -60,10 +58,7 @@ class _ProfilMahasiswaPageState
       return;
     }
 
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      '/',
-      (route) => false,
-    );
+    Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
   }
 
   // ========================================
@@ -81,13 +76,7 @@ class _ProfilMahasiswaPageState
 
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                32,
-              ),
-
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -106,12 +95,8 @@ class _ProfilMahasiswaPageState
 
                   const SizedBox(height: 14),
 
-                  // FOTO PROFIL DARI REGISTRASI
-                  Center(
-                    child: _Avatar(
-                      foto: _store.foto,
-                    ),
-                  ),
+                  // FOTO PROFIL DARI BACKEND
+                  Center(child: _Avatar(fotoUrl: _store.fotoUrl)),
 
                   const SizedBox(height: 18),
 
@@ -163,15 +148,9 @@ class _ProfilMahasiswaPageState
                   SizedBox(
                     width: double.infinity,
                     height: 46,
-
                     child: OutlinedButton.icon(
                       onPressed: _logout,
-
-                      icon: const Icon(
-                        Icons.logout_rounded,
-                        size: 19,
-                      ),
-
+                      icon: const Icon(Icons.logout_rounded, size: 19),
                       label: const Text(
                         'Keluar Akun',
                         style: TextStyle(
@@ -180,16 +159,13 @@ class _ProfilMahasiswaPageState
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-
                       style: OutlinedButton.styleFrom(
                         foregroundColor: MhsColors.orange,
                         backgroundColor: Colors.white,
-
                         side: const BorderSide(
                           color: MhsColors.orange,
                           width: 1.5,
                         ),
-
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -212,38 +188,31 @@ class _ProfilMahasiswaPageState
 // ==========================================
 
 class _Avatar extends StatelessWidget {
-  const _Avatar({
-    required this.foto,
-  });
+  const _Avatar({required this.fotoUrl});
 
-  final Uint8List? foto;
+  final String? fotoUrl;
 
   @override
   Widget build(BuildContext context) {
+    final foto = fotoUrl?.trim() ?? '';
+
+    final url = foto.isEmpty
+        ? ''
+        : Uri.parse(ApiConfig.baseUrl).resolve(foto).toString();
+
     return Container(
       width: 160,
       height: 160,
-
       alignment: Alignment.center,
-
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: const Color(0xFFFFD8BF),
-
-        image: foto == null
+        image: url.isEmpty
             ? null
-            : DecorationImage(
-                image: MemoryImage(foto!),
-                fit: BoxFit.cover,
-              ),
+            : DecorationImage(image: NetworkImage(url), fit: BoxFit.cover),
       ),
-
-      child: foto == null
-          ? const Icon(
-              Icons.person_rounded,
-              size: 100,
-              color: MhsColors.white,
-            )
+      child: url.isEmpty
+          ? const Icon(Icons.person_rounded, size: 100, color: MhsColors.white)
           : null,
     );
   }
@@ -269,39 +238,21 @@ class _ProfilField extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: MhsText.label.copyWith(
-              fontSize: 12,
-            ),
-          ),
+          Text(label, style: MhsText.label.copyWith(fontSize: 12)),
 
           const SizedBox(height: 6),
 
           Container(
             width: double.infinity,
-            constraints: const BoxConstraints(
-              minHeight: 48,
-            ),
-
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 12,
-            ),
-
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
               color: MhsColors.fieldFill,
-
               borderRadius: BorderRadius.circular(10),
-
-              border: Border.all(
-                color: MhsColors.fieldFill,
-              ),
-
+              border: Border.all(color: MhsColors.fieldFill),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x290F2D5B),
@@ -310,21 +261,15 @@ class _ProfilField extends StatelessWidget {
                 ),
               ],
             ),
-
             child: Row(
               children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: MhsColors.navy,
-                ),
+                Icon(icon, size: 20, color: MhsColors.navy),
 
                 const SizedBox(width: 10),
 
                 Expanded(
                   child: Text(
                     value.isEmpty ? '-' : value,
-
                     style: const TextStyle(
                       fontFamily: MhsText.fontFamily,
                       fontSize: 12.5,
@@ -333,8 +278,6 @@ class _ProfilField extends StatelessWidget {
                     ),
                   ),
                 ),
-
-                
               ],
             ),
           ),
