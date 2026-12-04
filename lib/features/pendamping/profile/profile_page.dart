@@ -1,40 +1,44 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/api/api_config.dart';
 import '../../../services/mentor_profile_service.dart';
+import '../../../shared/models/pendamping_profile_store.dart';
 import '../logout/logout_dialog.dart';
 
 class ProfilePendampingPage extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onLogoutConfirmed;
 
-  const ProfilePendampingPage({
-    super.key,
-    this.onBack,
-    this.onLogoutConfirmed,
-  });
+  const ProfilePendampingPage({super.key, this.onBack, this.onLogoutConfirmed});
 
   @override
-  State<ProfilePendampingPage> createState() =>
-      _ProfilePendampingPageState();
+  State<ProfilePendampingPage> createState() => _ProfilePendampingPageState();
 }
 
-class _ProfilePendampingPageState
-    extends State<ProfilePendampingPage> {
+class _ProfilePendampingPageState extends State<ProfilePendampingPage> {
   static const navy = Color(0xFF0F2D5B);
   static const orange = Color(0xFFF97316);
   static const inputBg = Color(0xFFEEF2FF);
   static const peach = Color(0xFFFFD7BB);
 
-  // DATA PROFIL DARI BACKEND
   Map<String, dynamic>? _profilApi;
   bool _loadingProfil = true;
   String? _errorProfil;
 
-  // MEMBACA FIELD DARI RESPONSE API
+  final _emailController = TextEditingController();
+  final _teleponController = TextEditingController();
+  final _keahlianController = TextEditingController();
+
+  bool _isEditing = false;
+  bool _isSaving = false;
+  bool _showPassword = false;
+
+  Uint8List? _pendingFoto;
+  String? _pendingFotoName;
+
   String _nilaiProfil(List<String> keys) {
     final profil = _profilApi;
 
@@ -43,8 +47,7 @@ class _ProfilePendampingPageState
     for (final key in keys) {
       final value = profil[key];
 
-      if (value != null &&
-          value.toString().trim().isNotEmpty) {
+      if (value != null && value.toString().trim().isNotEmpty) {
         return value.toString().trim();
       }
     }
@@ -52,7 +55,6 @@ class _ProfilePendampingPageState
     return '-';
   }
 
-  // MENGAMBIL PROFIL DARI BACKEND
   Future<void> _ambilProfilPendamping() async {
     if (!mounted) return;
 
@@ -62,8 +64,7 @@ class _ProfilePendampingPageState
     });
 
     try {
-      final profile =
-          await MentorProfileService.getMyProfile();
+      final profile = await MentorProfileService.getMyProfile();
 
       if (!mounted) return;
 
@@ -77,40 +78,25 @@ class _ProfilePendampingPageState
       if (!mounted) return;
 
       setState(() {
-        _errorProfil = error
-            .toString()
-            .replaceFirst('Exception: ', '');
+        _errorProfil = error.toString().replaceFirst('Exception: ', '');
 
         _loadingProfil = false;
       });
     }
   }
 
-  final _emailController = TextEditingController();
-  final _teleponController = TextEditingController();
-  final _keahlianController = TextEditingController();
-
-  final bool _isEditing = false;
-  bool _showPassword = false;
-  Uint8List? _pendingFoto;
-
   @override
   void initState() {
     super.initState();
-
-    // AMBIL PROFIL SAAT HALAMAN DIBUKA
     _ambilProfilPendamping();
   }
 
-  // MENGISI CONTROLLER DARI DATA API
   void _loadData() {
     _emailController.text = _nilaiProfil(['email']);
 
-    _teleponController.text =
-        _nilaiProfil(['phoneNumber', 'telepon']);
+    _teleponController.text = _nilaiProfil(['phoneNumber', 'telepon']);
 
-    _keahlianController.text =
-        _nilaiProfil(['skills', 'keahlian']);
+    _keahlianController.text = _nilaiProfil(['skills', 'keahlian']);
   }
 
   @override
@@ -122,17 +108,23 @@ class _ProfilePendampingPageState
     super.dispose();
   }
 
-  // EDIT PROFIL BELUM DIHUBUNGKAN KE BACKEND
   void _startEdit() {
-    _showMessage(
-      'Edit profil belum terhubung ke API backend. '
-      'Data dari MySQL ditampilkan hanya untuk dibaca.',
-    );
+    if (_loadingProfil || _isSaving) return;
+
+    if (_profilApi == null) {
+      _showMessage('Data profil belum berhasil dimuat.');
+      return;
+    }
+
+    setState(() {
+      _isEditing = true;
+      _pendingFoto = null;
+      _pendingFotoName = null;
+    });
   }
 
-  // MEMILIH FOTO (UNTUK INTEGRASI EDIT NANTI)
   Future<void> _pickPhoto() async {
-    if (!_isEditing) return;
+    if (!_isEditing || _isSaving) return;
 
     try {
       final picker = ImagePicker();
@@ -152,61 +144,94 @@ class _ProfilePendampingPageState
 
       setState(() {
         _pendingFoto = bytes;
+        _pendingFotoName = image.name;
       });
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Gagal memilih foto: $e',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal memilih foto: $e')));
     }
   }
 
-  // SIMPAN PROFIL BELUM TERHUBUNG KE API UPDATE
-  void _saveProfile() {
+  // MENYIMPAN PERUBAHAN PROFIL KE BACKEND
+  Future<void> _saveProfile() async {
+    if (!_isEditing || _isSaving) return;
+
     final email = _emailController.text.trim();
     final telepon = _teleponController.text.trim();
     final keahlian = _keahlianController.text.trim();
 
-    if (email.isEmpty ||
-        telepon.isEmpty ||
-        keahlian.isEmpty) {
-      _showMessage(
-        'Semua kolom yang diedit wajib diisi.',
-      );
+    if (email.isEmpty || telepon.isEmpty || keahlian.isEmpty) {
+      _showMessage('Semua kolom yang diedit wajib diisi.');
       return;
     }
 
-    final validEmail = RegExp(
-      r'^[^@\s]+@[^@\s]+\.[^@\s]+$',
-    ).hasMatch(email);
+    final validEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
 
     if (!validEmail) {
-      _showMessage(
-        'Format email tidak valid.',
-      );
+      _showMessage('Format email tidak valid.');
       return;
     }
 
-    _showMessage(
-      'Penyimpanan perubahan profil belum tersedia.',
-    );
+    if (telepon.length < 8) {
+      _showMessage('Nomor telepon minimal 8 karakter.');
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      final updatedProfile = await MentorProfileService.updateMyProfile(
+        email: email,
+        phoneNumber: telepon,
+        skills: keahlian,
+        photoBytes: _pendingFoto,
+        photoFileName: _pendingFotoName ?? 'profile.jpg',
+      );
+
+      // SINKRONISASI DATA PROFIL DAN FOTO KE SIDEBAR
+      PendampingProfileStore.instance.updateProfile(
+        email: email,
+        telepon: telepon,
+        keahlian: keahlian,
+        foto: _pendingFoto,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _profilApi = updatedProfile;
+        _pendingFoto = null;
+        _pendingFotoName = null;
+        _isEditing = false;
+        _isSaving = false;
+      });
+
+      _loadData();
+
+      _showMessage('Profil pendamping berhasil diperbarui.');
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSaving = false;
+      });
+
+      _showMessage(
+        'Gagal menyimpan profil: '
+        '${error.toString().replaceFirst('Exception: ', '')}',
+      );
+    }
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: navy,
-        content: Text(message),
-      ),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(backgroundColor: navy, content: Text(message)));
   }
 
-  // LOGOUT AKAN DIINTEGRASIKAN SETELAH PROFIL
   Future<void> _confirmLogout() async {
     final confirmed = await LogoutDialog.show(context);
 
@@ -230,6 +255,20 @@ class _ProfilePendampingPageState
     }
   }
 
+  String? _getPhotoUrl() {
+    final path = _nilaiProfil(['photoUrl', 'profilePhoto', 'foto']);
+
+    if (path == '-' || path.isEmpty) return null;
+
+    final uri = Uri.tryParse(path);
+
+    if (uri != null && uri.hasScheme) {
+      return path;
+    }
+
+    return Uri.parse(ApiConfig.baseUrl).resolve(path).toString();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -237,26 +276,18 @@ class _ProfilePendampingPageState
       body: SafeArea(
         child: Column(
           children: [
-            // HEADER
             Container(
               height: 44,
               decoration: const BoxDecoration(
                 color: Color(0xFFEEF2FF),
-                border: Border(
-                  bottom: BorderSide(
-                    color: Color(0xFFBBC4D5),
-                  ),
-                ),
+                border: Border(bottom: BorderSide(color: Color(0xFFBBC4D5))),
               ),
               child: Row(
                 children: [
                   IconButton(
                     tooltip: 'Kembali',
                     onPressed: _handleBack,
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      color: navy,
-                    ),
+                    icon: const Icon(Icons.arrow_back, color: navy),
                   ),
                 ],
               ),
@@ -266,20 +297,12 @@ class _ProfilePendampingPageState
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      25,
-                      14,
-                      25,
-                      24,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(25, 14, 25, 24),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: 440,
-                        ),
+                        constraints: const BoxConstraints(maxWidth: 440),
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.stretch,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Text(
                               'Profile Pendamping',
@@ -293,124 +316,83 @@ class _ProfilePendampingPageState
 
                             const SizedBox(height: 12),
 
-                            // STATUS LOADING API
                             if (_loadingProfil)
                               const Padding(
-                                padding: EdgeInsets.only(
-                                  bottom: 12,
-                                ),
-                                child:
-                                    LinearProgressIndicator(),
+                                padding: EdgeInsets.only(bottom: 12),
+                                child: LinearProgressIndicator(),
                               ),
 
-                            // STATUS ERROR API
                             if (_errorProfil != null)
                               Padding(
-                                padding:
-                                    const EdgeInsets.only(
-                                  bottom: 12,
-                                ),
+                                padding: const EdgeInsets.only(bottom: 12),
                                 child: Column(
                                   children: [
                                     Text(
                                       'Gagal memuat profil: '
                                       '$_errorProfil',
-                                      textAlign:
-                                          TextAlign.center,
+                                      textAlign: TextAlign.center,
                                     ),
                                     TextButton(
-                                      onPressed:
-                                          _ambilProfilPendamping,
-                                      child: const Text(
-                                        'Coba Lagi',
-                                      ),
+                                      onPressed: _ambilProfilPendamping,
+                                      child: const Text('Coba Lagi'),
                                     ),
                                   ],
                                 ),
                               ),
 
-                            // FOTO PROFIL
                             _buildPhoto(),
 
                             const SizedBox(height: 20),
 
-                            // NAMA DARI API
                             _profileField(
                               label: 'Nama Lengkap',
                               icon: Icons.person_outline,
-                              value: _nilaiProfil(
-                                ['fullName', 'nama'],
-                              ),
+                              value: _nilaiProfil(['fullName', 'nama']),
                             ),
 
-                            // NIM DARI API
                             _profileField(
-                              label:
-                                  'Nomor Induk Mahasiswa',
+                              label: 'Nomor Induk Mahasiswa',
                               icon: Icons.badge_outlined,
-                              value: _nilaiProfil(
-                                ['studentCode', 'nim'],
-                              ),
+                              value: _nilaiProfil(['studentCode', 'nim']),
                             ),
 
-                            // EMAIL DARI API
                             _profileField(
                               label: 'Email',
                               icon: Icons.alternate_email,
-                              value: _nilaiProfil(
-                                ['email'],
-                              ),
+                              value: _nilaiProfil(['email']),
                               editable: true,
-                              controller:
-                                  _emailController,
-                              keyboardType:
-                                  TextInputType.emailAddress,
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
                             ),
 
-                            // TELEPON DARI API
                             _profileField(
                               label: 'Nomor Telepon',
                               icon: Icons.phone,
-                              value: _nilaiProfil(
-                                ['phoneNumber', 'telepon'],
-                              ),
+                              value: _nilaiProfil(['phoneNumber', 'telepon']),
                               editable: true,
-                              controller:
-                                  _teleponController,
-                              keyboardType:
-                                  TextInputType.phone,
+                              controller: _teleponController,
+                              keyboardType: TextInputType.phone,
                             ),
 
-                            // FAKULTAS DARI API
                             _profileField(
-                              label:
-                                  'Fakultas/Program Studi',
+                              label: 'Fakultas/Program Studi',
                               icon: Icons.apartment,
-                              value: _nilaiProfil(
-                                ['department', 'fakultas'],
-                              ),
+                              value: _nilaiProfil(['department', 'fakultas']),
                             ),
 
-                            // KEAHLIAN DARI API
                             _profileField(
                               label: 'Keahlian',
                               icon: Icons.handyman_outlined,
-                              value: _nilaiProfil(
-                                ['skills', 'keahlian'],
-                              ),
+                              value: _nilaiProfil(['skills', 'keahlian']),
                               editable: true,
-                              controller:
-                                  _keahlianController,
+                              controller: _keahlianController,
                             ),
 
                             _passwordField(),
 
                             const SizedBox(height: 24),
 
-                            if (_isEditing)
-                              _saveButton()
-                            else
-                              _actionButtons(),
+                            if (_isEditing) _saveButton() else _actionButtons(),
                           ],
                         ),
                       ),
@@ -425,12 +407,9 @@ class _ProfilePendampingPageState
     );
   }
 
-  // FOTO PROFIL
   Widget _buildPhoto() {
-    // Foto dummy tidak digunakan lagi.
-    // Integrasi URL foto backend akan dilakukan
-    // setelah respons API dipastikan.
-    final Uint8List? bytes = _pendingFoto;
+    final bytes = _pendingFoto;
+    final photoUrl = _getPhotoUrl();
 
     return Center(
       child: SizedBox(
@@ -444,29 +423,41 @@ class _ProfilePendampingPageState
               height: 145,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: bytes == null
+                color: bytes == null && photoUrl == null
                     ? peach
                     : const Color(0xFFEDEEF5),
-                border: bytes == null
+                border: bytes == null && photoUrl == null
                     ? null
-                    : Border.all(
-                        color: const Color(0xFFE1E5EE),
-                        width: 2,
-                      ),
-                image: bytes == null
-                    ? null
-                    : DecorationImage(
-                        image: MemoryImage(bytes),
+                    : Border.all(color: const Color(0xFFE1E5EE), width: 2),
+              ),
+              child: ClipOval(
+                child: bytes != null
+                    ? Image.memory(
+                        bytes,
+                        width: 145,
+                        height: 145,
                         fit: BoxFit.cover,
+                      )
+                    : photoUrl != null
+                    ? Image.network(
+                        photoUrl,
+                        width: 145,
+                        height: 145,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(
+                            Icons.person_rounded,
+                            color: Colors.white,
+                            size: 112,
+                          );
+                        },
+                      )
+                    : const Icon(
+                        Icons.person_rounded,
+                        color: Colors.white,
+                        size: 112,
                       ),
               ),
-              child: bytes == null
-                  ? const Icon(
-                      Icons.person_rounded,
-                      color: Colors.white,
-                      size: 112,
-                    )
-                  : null,
             ),
 
             if (_isEditing)
@@ -479,12 +470,8 @@ class _ProfilePendampingPageState
                   elevation: 1,
                   child: IconButton(
                     tooltip: 'Ganti foto profil',
-                    onPressed: _pickPhoto,
-                    icon: const Icon(
-                      Icons.edit,
-                      color: navy,
-                      size: 19,
-                    ),
+                    onPressed: _isSaving ? null : _pickPhoto,
+                    icon: const Icon(Icons.edit, color: navy, size: 19),
                   ),
                 ),
               ),
@@ -494,7 +481,6 @@ class _ProfilePendampingPageState
     );
   }
 
-  // FIELD PROFIL
   Widget _profileField({
     required String label,
     required IconData icon,
@@ -537,15 +523,8 @@ class _ProfilePendampingPageState
             child: Row(
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(
-                    left: 13,
-                    right: 10,
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 17,
-                    color: navy,
-                  ),
+                  padding: const EdgeInsets.only(left: 13, right: 10),
+                  child: Icon(icon, size: 17, color: navy),
                 ),
 
                 Expanded(
@@ -554,28 +533,22 @@ class _ProfilePendampingPageState
                           controller: controller,
                           keyboardType: keyboardType,
                           maxLines: 1,
+                          enabled: !_isSaving,
                           style: const TextStyle(
                             color: navy,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
-                          decoration:
-                              const InputDecoration(
+                          decoration: const InputDecoration(
                             isDense: true,
                             border: InputBorder.none,
-                            contentPadding:
-                                EdgeInsets.symmetric(
-                              vertical: 12,
-                            ),
+                            contentPadding: EdgeInsets.symmetric(vertical: 12),
                           ),
                         )
                       : Text(
-                          value.isEmpty
-                              ? '-'
-                              : value,
+                          value.isEmpty ? '-' : value,
                           maxLines: 1,
-                          overflow:
-                              TextOverflow.ellipsis,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: navy,
                             fontSize: 11,
@@ -586,19 +559,11 @@ class _ProfilePendampingPageState
 
                 if (canEdit)
                   const Padding(
-                    padding: EdgeInsets.only(
-                      right: 12,
-                      left: 4,
-                    ),
-                    child: Icon(
-                      Icons.edit,
-                      color: navy,
-                      size: 15,
-                    ),
+                    padding: EdgeInsets.only(right: 12, left: 4),
+                    child: Icon(Icons.edit, color: navy, size: 15),
                   ),
 
-                if (!canEdit)
-                  const SizedBox(width: 12),
+                if (!canEdit) const SizedBox(width: 12),
               ],
             ),
           ),
@@ -607,7 +572,6 @@ class _ProfilePendampingPageState
     );
   }
 
-  // KATA SANDI TIDAK DAPAT DIEDIT DI PROFIL
   Widget _passwordField() {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -627,9 +591,7 @@ class _ProfilePendampingPageState
 
           Container(
             height: 48,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 13,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 13),
             decoration: BoxDecoration(
               color: inputBg,
               borderRadius: BorderRadius.circular(9),
@@ -643,19 +605,13 @@ class _ProfilePendampingPageState
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.lock_outline,
-                  color: navy,
-                  size: 17,
-                ),
+                const Icon(Icons.lock_outline, color: navy, size: 17),
 
                 const SizedBox(width: 10),
 
                 Expanded(
                   child: Text(
-                    _showPassword
-                        ? 'Kata sandi tersembunyi'
-                        : '••••••••',
+                    _showPassword ? 'Kata sandi tersembunyi' : '••••••••',
                     style: const TextStyle(
                       color: navy,
                       fontSize: 11,
@@ -668,8 +624,7 @@ class _ProfilePendampingPageState
                   tooltip: 'Informasi kata sandi',
                   onPressed: () {
                     setState(() {
-                      _showPassword =
-                          !_showPassword;
+                      _showPassword = !_showPassword;
                     });
                   },
                   icon: Icon(
@@ -688,7 +643,6 @@ class _ProfilePendampingPageState
     );
   }
 
-  // TOMBOL KELUAR DAN EDIT PROFILE
   Widget _actionButtons() {
     return Row(
       children: [
@@ -697,21 +651,12 @@ class _ProfilePendampingPageState
             onPressed: _confirmLogout,
             style: OutlinedButton.styleFrom(
               foregroundColor: orange,
-              side: const BorderSide(
-                color: orange,
-                width: 1.5,
-              ),
+              side: const BorderSide(color: orange, width: 1.5),
               shape: RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(7),
               ),
             ),
-            child: const Text(
-              'Keluar Akun',
-              style: TextStyle(
-                fontSize: 12,
-              ),
-            ),
+            child: const Text('Keluar Akun', style: TextStyle(fontSize: 12)),
           ),
         ),
 
@@ -719,52 +664,50 @@ class _ProfilePendampingPageState
 
         Expanded(
           child: ElevatedButton(
-            onPressed: _startEdit,
+            onPressed: _loadingProfil ? null : _startEdit,
             style: ElevatedButton.styleFrom(
               backgroundColor: orange,
               foregroundColor: Colors.white,
               elevation: 1,
               shape: RoundedRectangleBorder(
-                borderRadius:
-                    BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(7),
               ),
             ),
-            child: const Text(
-              'Edit Profile',
-              style: TextStyle(
-                fontSize: 12,
-              ),
-            ),
+            child: const Text('Edit Profile', style: TextStyle(fontSize: 12)),
           ),
         ),
       ],
     );
   }
 
-  // TOMBOL SIMPAN
   Widget _saveButton() {
     return Center(
       child: SizedBox(
         width: 140,
         height: 41,
         child: ElevatedButton(
-          onPressed: _saveProfile,
+          onPressed: _isSaving ? null : _saveProfile,
           style: ElevatedButton.styleFrom(
             backgroundColor: orange,
             foregroundColor: Colors.white,
             elevation: 1,
             shape: RoundedRectangleBorder(
-              borderRadius:
-                  BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(7),
             ),
           ),
-          child: const Text(
-            'Simpan',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
+          child: _isSaving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text(
+                  'Simpan',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                ),
         ),
       ),
     );

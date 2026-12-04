@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../core/mhs_colors.dart';
@@ -16,7 +17,6 @@ import 'profil_page.dart';
 class BerandaMahasiswaPage extends StatelessWidget {
   const BerandaMahasiswaPage({super.key});
 
-  // Biru tombol utama (lebih tua dari biru default).
   static const Color _biruTombol = Color(0xFF0057C2);
 
   void _bukaProfil(BuildContext context) {
@@ -32,6 +32,134 @@ class BerandaMahasiswaPage extends StatelessWidget {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => JadwalPage(tabAwal: tab)));
+  }
+
+  Future<void> _konfirmasiHapus(BuildContext context, Jadwal jadwal) async {
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 28,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 104,
+                height: 104,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFEFF0),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: Color(0xFFFF7417),
+                  size: 54,
+                ),
+              ),
+              const SizedBox(height: 30),
+              const Text(
+                'Hapus Jadwal?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xFF17345F),
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Apakah Anda yakin ingin menghapus jadwal '
+                '${jadwal.mataKuliah} ini? '
+                'Data yang dihapus tidak dapat dikembalikan.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFF71829D),
+                  fontSize: 16,
+                  height: 1.6,
+                ),
+              ),
+              const SizedBox(height: 30),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () =>
+                          Navigator.pop(dialogContext, false),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 58),
+                        side: const BorderSide(
+                          color: Color(0xFFDCE4EF),
+                          width: 1.5,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Text(
+                        'Batal',
+                        style: TextStyle(
+                          color: Color(0xFF4B5C75),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () =>
+                          Navigator.pop(dialogContext, true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF7417),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size(0, 58),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: const Text(
+                        'Ya, Hapus',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (konfirmasi != true || !context.mounted) return;
+
+    try {
+      await JadwalStore.instance.hapus(jadwal.id);
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Jadwal berhasil dihapus')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menghapus jadwal: $error')),
+      );
+    }
   }
 
   Widget _judul(String teks) => Padding(
@@ -54,7 +182,6 @@ class BerandaMahasiswaPage extends StatelessWidget {
           final akanDatang = jadwalStore.daftar(JadwalStatus.akanDatang);
           final selesai = jadwalStore.jumlah(JadwalStatus.selesai);
 
-          // Saat belum ada jadwal sama sekali, tampilkan strip "—".
           String angka(int n) => kosong ? '—' : '$n';
 
           return Column(
@@ -141,7 +268,7 @@ class BerandaMahasiswaPage extends StatelessWidget {
                             pesan: kosong
                                 ? null
                                 : 'Tidak ada pendampingan yang sedang '
-                                      'berlangsung atau akan datang.',
+                                    'berlangsung atau akan datang.',
                           ),
                         )
                       else ...[
@@ -156,6 +283,7 @@ class BerandaMahasiswaPage extends StatelessWidget {
                                   context,
                                   JadwalStatus.berlangsung,
                                 ),
+                                onHapus: () => _konfirmasiHapus(context, j),
                               ),
                             ),
                         ],
@@ -170,6 +298,7 @@ class BerandaMahasiswaPage extends StatelessWidget {
                                   context,
                                   JadwalStatus.akanDatang,
                                 ),
+                                onHapus: () => _konfirmasiHapus(context, j),
                               ),
                             ),
                           if (akanDatang.length > 3)

@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,21 +8,11 @@ import '../data/jadwal_model.dart';
 import '../data/jadwal_store.dart';
 import '../widgets/mhs_bars.dart';
 import '../widgets/mhs_button.dart';
-import '../widgets/kalender_tanggal_picker.dart';
-
-const List<String> _bulanSingkat = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-];
-
-/// Format tanggal pendek (tanpa nama hari), contoh: 10 Nov 2026.
-String _tglSingkat(DateTime d) =>
-    '${d.day} ${_bulanSingkat[d.month - 1]} ${d.year}';
 
 class JadwalFormPage extends StatefulWidget {
   const JadwalFormPage({super.key, this.onSimpan});
 
-  /// Jika diisi, jadwal diserahkan ke callback ini (bukan ke JadwalStore).
+  /// Jika diisi, jadwal diserahkan ke callback ini.
   final void Function(Jadwal jadwal)? onSimpan;
 
   @override
@@ -35,15 +26,15 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
   final _gedung = TextEditingController();
   final _ruang = TextEditingController();
 
-  // Controller untuk input jam manual.
   final _jamMulaiController = TextEditingController();
   final _jamSelesaiController = TextEditingController();
 
   String? _hari;
-  DateTime? _tanggal;
   TimeOfDay? _mulai;
   TimeOfDay? _selesai;
+
   Map<String, String> _error = {};
+  bool _sedangMenyimpan = false;
 
   @override
   void dispose() {
@@ -63,9 +54,9 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
     }
   }
 
-  // Mengubah input teks menjadi TimeOfDay.
   void _ubahJam(String value, {required bool mulai}) {
-    final cocok = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').firstMatch(value);
+    final cocok =
+        RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').firstMatch(value);
 
     TimeOfDay? waktu;
 
@@ -84,56 +75,22 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
       }
 
       if (waktu != null) {
-        _error = Map.of(_error)..remove(mulai ? 'mulai' : 'selesai');
+        _error = Map.of(_error)
+          ..remove(mulai ? 'mulai' : 'selesai');
       }
     });
   }
 
-  // Memilih tanggal menggunakan kalender custom.
-  Future<void> _pilihTanggal() async {
-    final now = DateTime.now();
-    final awal = DateTime(now.year, now.month, now.day);
-
-    final batasAwal = awal.subtract(const Duration(days: 365));
-    final batasAkhir = awal.add(const Duration(days: 730));
-
-    var initial = _tanggal ?? awal;
-
-    if (initial.isBefore(batasAwal)) {
-      initial = batasAwal;
-    } else if (initial.isAfter(batasAkhir)) {
-      initial = batasAkhir;
-    }
-
-    final idx = _hari == null ? null : daftarHari.indexOf(_hari!) + 1;
-
-    final hasil = await showKalenderTanggal(
-      context: context,
-      initialDate: initial,
-      firstDate: batasAwal,
-      lastDate: batasAkhir,
-      weekday: idx,
-    );
-
-    if (hasil == null || !mounted) return;
-
-    setState(() {
-      _tanggal = hasil;
-      _hari ??= namaHari(hasil);
-
-      _error = Map.of(_error)
-        ..remove('tanggal')
-        ..remove('hari');
-    });
-  }
-
-  /// Menandai SEMUA kolom yang belum terisi sekaligus.
   bool _validasi() {
     final e = <String, String>{};
 
-    if (_mk.text.trim().isEmpty) e['mk'] = _pesanWajib;
-    if (_hari == null) e['hari'] = _pesanWajib;
-    if (_tanggal == null) e['tanggal'] = _pesanWajib;
+    if (_mk.text.trim().isEmpty) {
+      e['mk'] = _pesanWajib;
+    }
+
+    if (_hari == null) {
+      e['hari'] = _pesanWajib;
+    }
 
     if (_jamMulaiController.text.trim().isEmpty) {
       e['mulai'] = _pesanWajib;
@@ -145,40 +102,67 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
       e['selesai'] = _pesanWajib;
     } else if (_selesai == null) {
       e['selesai'] = 'Format HH:mm (00:00–23:59)';
-    } else if (_mulai != null && _menit(_selesai!) <= _menit(_mulai!)) {
+    } else if (_mulai != null &&
+        _menit(_selesai!) <= _menit(_mulai!)) {
       e['selesai'] = 'Harus setelah jam mulai';
     }
 
-    if (_gedung.text.trim().isEmpty) e['gedung'] = _pesanWajib;
-    if (_ruang.text.trim().isEmpty) e['ruang'] = _pesanWajib;
+    if (_gedung.text.trim().isEmpty) {
+      e['gedung'] = _pesanWajib;
+    }
+
+    if (_ruang.text.trim().isEmpty) {
+      e['ruang'] = _pesanWajib;
+    }
 
     setState(() => _error = e);
     return e.isEmpty;
   }
 
-  void _simpan() {
-    if (!_validasi()) return;
+  /// Menyimpan jadwal rutin ke backend.
+  Future<void> _simpan() async {
+    if (_sedangMenyimpan || !_validasi()) return;
+
+    setState(() => _sedangMenyimpan = true);
 
     final jadwal = Jadwal(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       mataKuliah: _mk.text.trim(),
       hari: _hari!,
-      tanggalMulai: _tanggal!,
       jamMulai: _mulai!,
       jamSelesai: _selesai!,
       gedung: _gedung.text.trim(),
       ruangan: _ruang.text.trim(),
-      // Dummy: backend nanti yang mencocokkan pendamping.
       pendamping: Pendamping.contoh,
     );
 
-    if (widget.onSimpan != null) {
-      widget.onSimpan!(jadwal);
-    } else {
-      JadwalStore.instance.tambah(jadwal);
-    }
+    try {
+      late final Jadwal hasil;
 
-    Navigator.of(context).pop(jadwal);
+      if (widget.onSimpan != null) {
+        widget.onSimpan!(jadwal);
+        hasil = jadwal;
+      } else {
+        hasil = await JadwalStore.instance.tambah(jadwal);
+      }
+
+      if (!mounted) return;
+
+      Navigator.of(context).pop(hasil);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan jadwal: $e'),
+          backgroundColor: MhsColors.danger,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sedangMenyimpan = false);
+      }
+    }
   }
 
   @override
@@ -219,6 +203,7 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
                       ),
                     ),
                     const SizedBox(height: 18),
+
                     _Kolom(
                       label: 'Nama Mata Kuliah',
                       error: _error['mk'],
@@ -229,53 +214,30 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
                         onChanged: (_) => _hapusError('mk'),
                       ),
                     ),
+
                     const SizedBox(height: 14),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _Kolom(
-                            label: 'Hari Pertemuan',
-                            error: _error['hari'],
-                            child: _KotakDropdown(
-                              nilai: _hari,
-                              hint: 'Pilih hari',
-                              adaError: _error.containsKey('hari'),
-                              onChanged: (v) {
-                                setState(() {
-                                  _hari = v;
-                                  final idx = daftarHari.indexOf(v!) + 1;
 
-                                  if (_tanggal != null &&
-                                      _tanggal!.weekday != idx) {
-                                    _tanggal = null;
-                                  }
+                    // Hari menggunakan lebar penuh karena tanggal dihapus.
+                    _Kolom(
+                      label: 'Hari Pertemuan',
+                      error: _error['hari'],
+                      child: _KotakDropdown(
+                        nilai: _hari,
+                        hint: 'Pilih hari',
+                        adaError: _error.containsKey('hari'),
+                        onChanged: (v) {
+                          if (v == null) return;
 
-                                  _error = Map.of(_error)..remove('hari');
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _Kolom(
-                            label: 'Tanggal',
-                            error: _error['tanggal'],
-                            child: _KotakPilih(
-                              teks: _tanggal == null
-                                  ? null
-                                  : _tglSingkat(_tanggal!),
-                              hint: '23 Okt 2024',
-                              icon: Icons.calendar_today_outlined,
-                              adaError: _error.containsKey('tanggal'),
-                              onTap: _pilihTanggal,
-                            ),
-                          ),
-                        ),
-                      ],
+                          setState(() {
+                            _hari = v;
+                            _error = Map.of(_error)..remove('hari');
+                          });
+                        },
+                      ),
                     ),
+
                     const SizedBox(height: 14),
+
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -308,7 +270,9 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 14),
+
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -339,7 +303,9 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 22),
+
                     if (_error.isNotEmpty) ...[
                       Container(
                         width: double.infinity,
@@ -360,18 +326,29 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
                       ),
                       const SizedBox(height: 12),
                     ],
+
                     MhsButton(
                       label: 'Simpan Jadwal',
                       icon: Icons.check_circle_outline_rounded,
                       background: MhsColors.orange,
-                      onPressed: _simpan,
+                      onPressed: () {
+                        if (!_sedangMenyimpan) {
+                          _simpan();
+                        }
+                      },
                     ),
+
                     const SizedBox(height: 10),
+
                     MhsButton(
                       label: 'Batal',
                       background: MhsColors.lightBlue,
                       foreground: MhsColors.navy,
-                      onPressed: () => Navigator.of(context).maybePop(),
+                      onPressed: () {
+                        if (!_sedangMenyimpan) {
+                          Navigator.of(context).maybePop();
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -385,7 +362,11 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
 }
 
 class _Kolom extends StatelessWidget {
-  const _Kolom({required this.label, required this.child, this.error});
+  const _Kolom({
+    required this.label,
+    required this.child,
+    this.error,
+  });
 
   final String label;
   final Widget child;
@@ -417,10 +398,12 @@ class _Kolom extends StatelessWidget {
 }
 
 BoxDecoration _kotak(bool adaError) => BoxDecoration(
-  color: MhsColors.fieldFill,
-  borderRadius: BorderRadius.circular(10),
-  border: Border.all(color: adaError ? MhsColors.danger : MhsColors.fieldFill),
-);
+      color: MhsColors.fieldFill,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(
+        color: adaError ? MhsColors.danger : MhsColors.fieldFill,
+      ),
+    );
 
 const TextStyle _isiStyle = TextStyle(
   fontFamily: MhsText.fontFamily,
@@ -469,6 +452,7 @@ class _InputTeks extends StatelessWidget {
     );
   }
 }
+
 class _FormatJam extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -491,7 +475,7 @@ class _FormatJam extends TextInputFormatter {
     );
   }
 }
-// Input jam manual dengan format HH:mm.
+
 class _InputJam extends StatelessWidget {
   const _InputJam({
     required this.controller,
@@ -513,9 +497,7 @@ class _InputJam extends StatelessWidget {
       child: TextField(
         controller: controller,
         keyboardType: TextInputType.datetime,
-        inputFormatters: [
-  _FormatJam(),
-],
+        inputFormatters: [_FormatJam()],
         onChanged: onChanged,
         style: _isiStyle,
         decoration: const InputDecoration(
@@ -524,48 +506,6 @@ class _InputJam extends StatelessWidget {
           hintText: '08:00',
           hintStyle: _hintStyle,
           counterText: '',
-        ),
-      ),
-    );
-  }
-}
-
-class _KotakPilih extends StatelessWidget {
-  const _KotakPilih({
-    required this.teks,
-    required this.hint,
-    required this.icon,
-    required this.adaError,
-    required this.onTap,
-  });
-
-  final String? teks;
-  final String hint;
-  final IconData icon;
-  final bool adaError;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: _kotak(adaError),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                teks ?? hint,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: teks == null ? _hintStyle : _isiStyle,
-              ),
-            ),
-            Icon(icon, size: 16, color: MhsColors.hint),
-          ],
         ),
       ),
     );
@@ -603,7 +543,10 @@ class _KotakDropdown extends StatelessWidget {
           style: _isiStyle,
           items: [
             for (final h in daftarHari)
-              DropdownMenuItem<String>(value: h, child: Text(h)),
+              DropdownMenuItem<String>(
+                value: h,
+                child: Text(h),
+              ),
           ],
           onChanged: onChanged,
         ),

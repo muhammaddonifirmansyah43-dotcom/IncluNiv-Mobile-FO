@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import '../core/format_waktu.dart';
@@ -18,14 +19,13 @@ class Pendamping {
   final String whatsapp;
 
   String get inisial {
-    final p = nama.trim().split(RegExp(r'\s+'));
-
-    if (p.length == 1) return p.first[0].toUpperCase();
-
-    return (p.first[0] + p[1][0]).toUpperCase();
+    final bagian = nama.trim().split(RegExp(r'\s+'));
+    if (bagian.isEmpty) return '';
+    return bagian.length == 1
+        ? bagian.first.substring(0, 1).toUpperCase()
+        : '${bagian.first[0]}${bagian[1][0]}'.toUpperCase();
   }
 
-  /// Dummy. Nanti diganti hasil pencocokan dari backend.
   static const Pendamping contoh = Pendamping(
     nama: 'Dimas Arya Pratama',
     nim: '225150201111045',
@@ -39,7 +39,6 @@ class Jadwal {
     required this.id,
     required this.mataKuliah,
     required this.hari,
-    required this.tanggalMulai,
     required this.jamMulai,
     required this.jamSelesai,
     required this.gedung,
@@ -51,7 +50,6 @@ class Jadwal {
   final String id;
   final String mataKuliah;
   final String hari;
-  final DateTime tanggalMulai;
   final TimeOfDay jamMulai;
   final TimeOfDay jamSelesai;
   final String gedung;
@@ -59,45 +57,71 @@ class Jadwal {
   final String? dosen;
   final Pendamping pendamping;
 
-  String get lokasi => ruangan.isEmpty ? gedung : '$gedung, $ruangan';
+  String get lokasi =>
+      ruangan.isEmpty ? gedung : '$gedung, $ruangan';
 
   String get rentangJam =>
       '${formatJam(jamMulai)} - ${formatJam(jamSelesai)} WIB';
 
-  DateTime get mulai => DateTime(
-    tanggalMulai.year,
-    tanggalMulai.month,
-    tanggalMulai.day,
-    jamMulai.hour,
-    jamMulai.minute,
-  );
-
-  DateTime get selesai {
-    var s = DateTime(
-      tanggalMulai.year,
-      tanggalMulai.month,
-      tanggalMulai.day,
-      jamSelesai.hour,
-      jamSelesai.minute,
+  DateTime _tanggalDenganJam(DateTime tanggal, TimeOfDay jam) {
+    return DateTime(
+      tanggal.year,
+      tanggal.month,
+      tanggal.day,
+      jam.hour,
+      jam.minute,
     );
-
-    if (!s.isAfter(mulai)) {
-      s = s.add(const Duration(days: 1));
-    }
-
-    return s;
   }
 
-  /// Status dihitung dari tanggal dan jam.
-  JadwalStatus statusPada(DateTime now) {
-    if (now.isBefore(mulai)) {
-      return JadwalStatus.akanDatang;
+  bool sedangBerlangsungPada(DateTime now) {
+    final hariIni = daftarHari[now.weekday - 1];
+
+    if (hari != hariIni) return false;
+
+    final mulaiHariIni = _tanggalDenganJam(now, jamMulai);
+    final selesaiHariIni = _tanggalDenganJam(now, jamSelesai);
+
+    return !now.isBefore(mulaiHariIni) &&
+        now.isBefore(selesaiHariIni);
+  }
+
+  /// Menghitung tanggal pertemuan berikutnya dari hari dan jam rutin.
+  DateTime pertemuanBerikutnya([DateTime? waktuSekarang]) {
+    final now = waktuSekarang ?? DateTime.now();
+    final indexHari = daftarHari.indexOf(hari);
+
+    if (indexHari == -1) {
+      throw Exception('Hari jadwal tidak valid');
     }
 
-    if (now.isBefore(selesai)) {
+    final targetWeekday = indexHari + 1;
+    var selisihHari = (targetWeekday - now.weekday + 7) % 7;
+
+    var tanggal = DateTime(
+      now.year,
+      now.month,
+      now.day + selisihHari,
+    );
+
+    final calonMulai = _tanggalDenganJam(tanggal, jamMulai);
+
+    if (!calonMulai.isAfter(now)) {
+      selisihHari += 7;
+      tanggal = DateTime(
+        now.year,
+        now.month,
+        now.day + selisihHari,
+      );
+    }
+
+    return tanggal;
+  }
+
+  JadwalStatus statusPada(DateTime now) {
+    if (sedangBerlangsungPada(now)) {
       return JadwalStatus.berlangsung;
     }
 
-    return JadwalStatus.selesai;
+    return JadwalStatus.akanDatang;
   }
 }
