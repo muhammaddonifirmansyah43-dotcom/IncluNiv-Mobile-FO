@@ -1,0 +1,576 @@
+
+/* =========================================
+   1. HALAMAN UTAMA FULL SCREEN
+========================================= */
+
+.page {
+  position: relative;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: #ffffff;
+  overflow: hidden;
+  font-family: inherit;
+}
+
+.screen {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 50px 7%;
+  overflow: hidden;
+  background: #ffffff;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* =========================================
+   2. AREA KONTEN
+   DESKTOP: DUA KOLOM
+========================================= */
+
+.content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 1150px;
+  margin: auto;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr);
+  grid-template-areas:
+    "logo form"
+    "illustration form"
+    "heading form";
+  align-items: center;
+  justify-items: center;
+  column-gap: clamp(45px, 8vw, 120px);
+  row-gap: 12px;
+}
+
+.logo {
+  grid-area: logo;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 0 5px;
+  color: #19365f;
+  font-family: inherit;
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1.2;
+}
+
+.logoOrange {
+  color: #f28b19;
+}
+
+/* =========================================
+   3. ILUSTRASI INCLUNIV
+========================================= */
+
+.illustration {
+  grid-area: illustration;
+  width: clamp(220px, 27vw, 340px);
+  height: clamp(220px, 27vw, 340px);
+  margin: 0 auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.illustrationImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* =========================================
+   4. JUDUL
+========================================= */
+
+.content h1 {
+  grid-area: heading;
+  width: 100%;
+  max-width: 480px;
+  margin: 5px 0 0;
+  color: #111111;
+  font-family: inherit;
+  font-size: clamp(25px, 2.5vw, 34px);
+  font-weight: 750;
+  line-height: 1.4;
+  text-align: center;
+  white-space: normal;
+}
+
+/* =========================================
+   5. FORM PASSWORD
+   POSISI SEBELAH KANAN DESKTOP
+========================================= */
+
+.form {
+  grid-area: form;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 480px;
+  justify-self: center;
+}
+
+.form label {
+  margin: 12px 0 8px;
+  color: #263a57;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* =========================================
+   6. KOLOM INPUT
+========================================= */
+
+.inputWrapper {
+  width: 100%;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  border: 1px solid #e0e4ef;
+  border-radius: 12px;
+  background: #f1f2fb;
+  box-shadow: 0 2px 4px rgba(30, 55, 100, 0.05);
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.inputWrapper:focus-within {
+  border-color: #1765bd;
+  box-shadow: 0 0 0 3px rgba(23, 101, 189, 0.08);
+}
+
+/* =========================================
+   7. IKON INPUT
+========================================= */
+
+.inputIcon {
+  width: 42px;
+  height: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #78869a;
+}
+
+.inputIcon svg,
+.eyeButton svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* =========================================
+   8. TEKS INPUT
+========================================= */
+
+.inputWrapper input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #263a57;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.inputWrapper input::placeholder {
+  color: #aeb7c7;
+  opacity: 1;
+}
+
+.inputWrapper input:disabled {
+  opacity: 0.65;
+}
+
+/* =========================================
+   9. TOMBOL LIHAT PASSWORD
+========================================= */
+
+.eyeButton {
+  width: 42px;
+  height: 100%;
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: none;
+  background: transparent;
+  color: #77849a;
+  cursor: pointer;
+}
+
+/* =========================================
+   10. TOMBOL SIMPAN
+========================================= */
+
+.submitButton {
+  width: 100%;
+  height: 58px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 11px;
+  background: #0860b9;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 6px rgba(0, 76, 160, 0.12);
+  transition: background 0.2s, transform 0.2s;
+}
+
+.submitButton:hover:not(:disabled) {
+  background: #064e9e;
+}
+
+.submitButton:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.submitButton:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   11. PESAN BERHASIL DAN GAGAL
+========================================= */
+
+.messageSuccess,
+.messageError {
+  margin: 8px 0 10px;
+  padding: 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.messageSuccess {
+  color: #18733b;
+  background: #eaf8ef;
+}
+
+.messageError {
+  color: #bd3737;
+  background: #fff0f0;
+}
+
+/* =========================================
+   12. ORNAMEN KANAN ATAS
+========================================= */
+
+.ornament {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.topBlue {
+  top: -65px;
+  right: -45px;
+  width: 190px;
+  height: 190px;
+  border-radius: 50%;
+  background: #dce5ff;
+}
+
+.topOrange {
+  top: 100px;
+  right: -85px;
+  width: 125px;
+  height: 180px;
+  border-radius: 50%;
+  background: #ffe6d1;
+}
+
+/* =========================================
+   13. ORNAMEN KIRI DAN KANAN
+========================================= */
+
+.leftOrange {
+  top: 40%;
+  left: -55px;
+  width: 105px;
+  height: 105px;
+  border: 6px solid #f17c16;
+  border-radius: 50%;
+}
+
+.rightBlue {
+  top: 47%;
+  right: 5%;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #edf0ff;
+}
+
+/* =========================================
+   14. ORNAMEN BAGIAN BAWAH
+========================================= */
+
+.bottomBlue {
+  bottom: -65px;
+  left: -35px;
+  width: 125px;
+  height: 125px;
+  border: 6px solid #064b91;
+  border-radius: 50%;
+}
+
+.bottomRightBlue {
+  right: -65px;
+  bottom: -65px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: #e2eaff;
+}
+
+/* =========================================
+   15. DESKTOP LAYAR BESAR
+========================================= */
+
+@media (min-width: 1200px) {
+  .content {
+    max-width: 1250px;
+    column-gap: 120px;
+  }
+
+  .illustration {
+    width: 350px;
+    height: 350px;
+  }
+
+  .form {
+    max-width: 500px;
+  }
+}
+
+/* =========================================
+   16. LAPTOP KECIL
+========================================= */
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .screen {
+    padding: 40px 5%;
+  }
+
+  .content {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr);
+    column-gap: 35px;
+  }
+
+  .illustration {
+    width: 210px;
+    height: 210px;
+  }
+
+  .content h1 {
+    font-size: 25px;
+  }
+
+  .form {
+    max-width: 390px;
+  }
+}
+
+/* =========================================
+   17. TABLET DAN MOBILE
+   KEMBALI MENJADI SATU KOLOM
+========================================= */
+
+@media (max-width: 767px) {
+  .page {
+    background: #ffffff;
+  }
+
+  .screen {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 25px 22px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    align-items: center;
+  }
+
+  .content {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    padding: 20px 0;
+  }
+
+  .logo {
+    font-size: 30px;
+    margin-bottom: 10px;
+  }
+
+  .illustration {
+    width: clamp(120px, 35vw, 175px);
+    height: clamp(120px, 35vw, 175px);
+    margin-bottom: 10px;
+  }
+
+  .content h1 {
+    width: 100%;
+    max-width: 400px;
+    font-size: clamp(23px, 5vw, 27px);
+    text-align: center;
+    margin: 8px 0 22px;
+  }
+
+  .form {
+    width: 100%;
+    max-width: 440px;
+  }
+
+  .form label {
+    font-size: 14px;
+    margin: 9px 0 7px;
+  }
+
+  .inputWrapper {
+    height: 52px;
+    margin-bottom: 10px;
+    border-radius: 11px;
+  }
+
+  .inputIcon,
+  .eyeButton {
+    width: 38px;
+  }
+
+  .inputWrapper input {
+    font-size: 14px;
+  }
+
+  .submitButton {
+    height: 52px;
+    margin-top: 10px;
+    font-size: 15px;
+  }
+
+  .topBlue {
+    width: 120px;
+    height: 120px;
+    top: -65px;
+    right: -55px;
+  }
+
+  .topOrange {
+    width: 85px;
+    height: 105px;
+    top: 25px;
+    right: -65px;
+  }
+
+  .leftOrange {
+    width: 65px;
+    height: 65px;
+    top: 35%;
+    left: -40px;
+    border-width: 5px;
+  }
+
+  .rightBlue {
+    right: 7%;
+  }
+
+  .bottomBlue {
+    width: 80px;
+    height: 80px;
+    bottom: -45px;
+    left: -25px;
+    border-width: 5px;
+  }
+
+  .bottomRightBlue {
+    width: 100px;
+    height: 100px;
+    bottom: -55px;
+    right: -40px;
+  }
+}
+
+/* =========================================
+   18. HP DENGAN LAYAR PENDEK
+========================================= */
+
+@media (max-height: 650px) and (max-width: 767px) {
+  .screen {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .content {
+    padding: 10px 0;
+  }
+
+  .logo {
+    font-size: 26px;
+    margin-bottom: 5px;
+  }
+
+  .illustration {
+    width: 105px;
+    height: 105px;
+    margin-bottom: 5px;
+  }
+
+  .content h1 {
+    font-size: 22px;
+    margin: 5px 0 12px;
+  }
+
+  .form label {
+    margin-top: 5px;
+  }
+
+  .inputWrapper {
+    height: 46px;
+    margin-bottom: 7px;
+  }
+
+  .submitButton {
+    height: 46px;
+    margin-top: 7px;
+  }
+}

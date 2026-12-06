@@ -747,10 +747,9 @@ DemoAuthStore.instance.isBackendPendampingLogin =
 // HALAMAN LUPA KATA SANDI
 // =============================================
 
+
 class ForgotPasswordPage extends StatefulWidget {
-  const ForgotPasswordPage({
-    super.key,
-  });
+  const ForgotPasswordPage({super.key});
 
   @override
   State<ForgotPasswordPage> createState() =>
@@ -762,6 +761,7 @@ class _ForgotPasswordPageState
   final _emailController = TextEditingController();
 
   String? _emailError;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -769,8 +769,13 @@ class _ForgotPasswordPageState
     super.dispose();
   }
 
-  // VALIDASI EMAIL DAN POPUP RESET
-  void _submitReset() {
+  // =========================================
+  // VALIDASI DAN PENGIRIMAN EMAIL RESET
+  // =========================================
+
+  Future<void> _submitReset() async {
+    if (_isLoading) return;
+
     final email = _emailController.text.trim();
 
     setState(() {
@@ -787,121 +792,148 @@ class _ForgotPasswordPageState
 
     if (_emailError != null) return;
 
-    // POPUP SIMULASI RESET PASSWORD
-    // BELUM MENGIRIM EMAIL SUNGGUHAN
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius:
-                BorderRadius.circular(13),
-          ),
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 28,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              20, 28, 20, 23,
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      // Mengirim permintaan reset ke Backend.
+      // Backend tetap menggunakan SMTP yang sama.
+      await AuthService.forgotPassword(
+        email: email,
+      );
+
+      if (!mounted) return;
+
+      // Email berhasil diproses oleh Backend.
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return Dialog(
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(13),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircleAvatar(
-                  radius: 34,
-                  backgroundColor:
-                      Color(0xFF18C51B),
-                  child: Icon(
-                    Icons.check,
-                    color: Colors.white,
-                    size: 47,
-                  ),
-                ),
-
-                const SizedBox(height: 18),
-
-                const Text(
-                  'Tautan reset terkirim',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 19,
-                    color: Colors.black,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(height: 9),
-
-                const Text(
-                  'Silakan periksa email Anda dan klik '
-                  'tautan yang kami kirim untuk '
-                  'mengatur ulang kata sandi.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: _AuthColors.navy,
-                    height: 1.5,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                const Text(
-                  'Mode demo: email belum benar-benar dikirim.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: Colors.grey,
-                  ),
-                ),
-
-                const SizedBox(height: 19),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 45,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      // TUTUP POPUP
-                      Navigator.of(
-                        dialogContext,
-                      ).pop();
-
-                      // KEMBALI KE LOGIN
-                      if (mounted &&
-                          Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor:
-                          const Color(0xFF0057BF),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(8),
-                      ),
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 28,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                20, 28, 20, 23,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircleAvatar(
+                    radius: 34,
+                    backgroundColor: Color(0xFF18C51B),
+                    child: Icon(
+                      Icons.check,
+                      color: Colors.white,
+                      size: 47,
                     ),
-                    child: const Text(
-                      'Kembali ke halaman login',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
+                  ),
+
+                  const SizedBox(height: 18),
+
+                  const Text(
+                    'Permintaan reset berhasil',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 19,
+                      color: Colors.black,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+
+                  const SizedBox(height: 9),
+
+                  const Text(
+                    'Jika email terdaftar, tautan untuk '
+                    'mengatur ulang kata sandi akan '
+                    'dikirim. Silakan periksa kotak masuk '
+                    'atau folder spam Gmail Anda.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF0F2D5B),
+                      height: 1.5,
+                    ),
+                  ),
+
+                  const SizedBox(height: 19),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 45,
+                    child: ElevatedButton(
+                      onPressed: () {
+                        Navigator.of(dialogContext).pop();
+
+                        if (mounted &&
+                            Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0057BF),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text(
+                        'Kembali ke halaman login',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+          );
+        },
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFFE53935),
+          content: Text(error.message),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFFE53935),
+          content: Text(
+            'Gagal mengirim permintaan. '
+            'Periksa koneksi dan coba kembali.',
           ),
-        );
-      },
-    );
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
+  // =========================================
   // TAMPILAN LUPA KATA SANDI
+  // =========================================
+
   @override
   Widget build(BuildContext context) {
     final compact =
@@ -948,7 +980,6 @@ class _ForgotPasswordPageState
 
           const SizedBox(height: 44),
 
-          // LABEL DAN ERROR EMAIL
           Row(
             children: [
               const Expanded(
@@ -975,13 +1006,14 @@ class _ForgotPasswordPageState
 
           const SizedBox(height: 8),
 
-          // INPUT EMAIL
           SizedBox(
             height: 47,
             child: TextField(
               controller: _emailController,
-              keyboardType:
-                  TextInputType.emailAddress,
+              enabled: !_isLoading,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submitReset(),
               onChanged: (_) {
                 if (_emailError != null) {
                   setState(() {
@@ -989,43 +1021,33 @@ class _ForgotPasswordPageState
                   });
                 }
               },
-
               decoration: InputDecoration(
-                hintText:
-                    'nama_anda@student.ub.ac.id',
-
+                hintText: 'nama_anda@student.ub.ac.id',
                 hintStyle: const TextStyle(
                   color: Color(0xFFADB6C8),
                   fontSize: 11,
                 ),
-
                 prefixIcon: const Icon(
                   Icons.alternate_email,
                   color: _AuthColors.blue,
                   size: 19,
                 ),
-
                 filled: true,
                 fillColor: _AuthColors.input,
-
                 contentPadding:
                     const EdgeInsets.symmetric(
                   vertical: 12,
                 ),
-
                 enabledBorder: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(
                     color: _emailError == null
                         ? const Color(0xFFD9DDEB)
                         : _AuthColors.red,
                   ),
                 ),
-
                 focusedBorder: OutlineInputBorder(
-                  borderRadius:
-                      BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(
                     color: _AuthColors.blue,
                   ),
@@ -1036,38 +1058,46 @@ class _ForgotPasswordPageState
 
           const SizedBox(height: 22),
 
-          // TOMBOL LANJUTKAN
           SizedBox(
             height: 45,
             child: ElevatedButton(
-              onPressed: _submitReset,
+              onPressed: _isLoading ? null : _submitReset,
               style: ElevatedButton.styleFrom(
-                backgroundColor:
-                    const Color(0xFF0057BF),
+                backgroundColor: const Color(0xFF0057BF),
+               disabledBackgroundColor:
+    const Color(0xFF0057BF).withValues(alpha: 0.6),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(9),
                 ),
               ),
-              child: const Row(
-                mainAxisAlignment:
-                    MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.accessible_forward,
-                    size: 19,
-                  ),
-                  SizedBox(width: 9),
-                  Text(
-                    'Lanjutkan',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
+              child: _isLoading
+                  ? const SizedBox(
+                      height: 19,
+                      width: 19,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Row(
+                      mainAxisAlignment:
+                          MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.accessible_forward,
+                          size: 19,
+                        ),
+                        SizedBox(width: 9),
+                        Text(
+                          'Lanjutkan',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
             ),
           ),
         ],
@@ -1075,3 +1105,4 @@ class _ForgotPasswordPageState
     );
   }
 }
+

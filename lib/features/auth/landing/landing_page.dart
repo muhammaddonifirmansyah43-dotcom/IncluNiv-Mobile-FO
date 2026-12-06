@@ -249,7 +249,10 @@ class LandingPage extends StatelessWidget {
   }
 }
 
+// ==========================================
 // FOOTER LANDING PAGE
+// ==========================================
+
 
 class _LandingFooter extends StatelessWidget {
   const _LandingFooter();
@@ -259,16 +262,13 @@ class _LandingFooter extends StatelessWidget {
     const navy = Color(0xFF0F2D5B);
     const orange = Color(0xFFF97316);
 
-    Widget item(IconData icon, String text) {
+    Widget contactItem(IconData icon, String text) {
       return Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            color: orange,
-            size: 13,
-          ),
+          Icon(icon, color: orange, size: 13),
           const SizedBox(width: 5),
-          Expanded(
+          Flexible(
             child: Text(
               text,
               style: const TextStyle(
@@ -276,60 +276,51 @@ class _LandingFooter extends StatelessWidget {
                 fontSize: 8,
                 fontWeight: FontWeight.w500,
               ),
+              overflow: TextOverflow.ellipsis,
             ),
           ),
         ],
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25),
-      child: Column(
-        children: [
-          item(
-            Icons.location_on,
-            'Jl. Veteran, Ketawanggede, Lowokwaru, Kota Malang, Jawa Timur',
-          ),
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 35),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ALAMAT
+            contactItem(
+              Icons.location_on,
+              'Jl. Veteran, Ketawanggede, Lowokwaru, Kota Malang, Jawa Timur',
+            ),
 
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
 
-          Row(
-            children: [
-              Expanded(
-                child: item(
-                  Icons.phone,
-                  '(0341) 551-611',
-                ),
-              ),
-              Expanded(
-                child: item(
-                  Icons.email_outlined,
-                  'info@ub.ac.id',
-                ),
-              ),
-            ],
-          ),
+            // TELEPON DAN EMAIL
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                contactItem(Icons.phone, '(0341) 551-611'),
+                contactItem(Icons.email_outlined, 'info@ub.ac.id'),
+              ],
+            ),
 
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
 
-          Row(
-            children: [
-              Expanded(
-                child: item(
-                  Icons.camera_alt_outlined,
-                  '@pld.ub',
-                ),
-              ),
-              Expanded(
-                child: item(
-                  Icons.language,
-                  'pld.ub.ac.id',
-                ),
-              ),
-            ],
-          ),
-        ],
+            // INSTAGRAM DAN WEBSITE
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                contactItem(Icons.camera_alt_outlined, '@pld.ub'),
+                contactItem(Icons.language, 'pld.ub.ac.id'),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
+
