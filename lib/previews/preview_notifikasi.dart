@@ -13,7 +13,7 @@ class PreviewNotifikasiApp extends StatelessWidget {
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Preview Notifikasi IniClUniv',
-      home: NotifikasiPage(),
+      home: NotifikasiPage(demoMode: true),
     );
   }
 }

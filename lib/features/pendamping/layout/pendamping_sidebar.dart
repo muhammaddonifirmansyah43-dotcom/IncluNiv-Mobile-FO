@@ -1,10 +1,8 @@
-
+import '../notifikasi/notifikasi_page.dart';
 import 'package:flutter/material.dart';
-
 import '../../../shared/models/pendamping_profile_store.dart';
 import '../../../shared/widgets/app_logo.dart';
 import '../profile/profile_page.dart';
-import '../notifikasi/notifikasi_page.dart';
 
 // ==========================================
 // IDENTITAS MENU SIDEBAR PENDAMPING
@@ -179,10 +177,39 @@ class _PendampingDrawer extends StatelessWidget {
             );
         break;
 
-      // NOTIFIKASI
+     
+      
+      // NOTIFIKASI - UI ASLI + API BACKEND
       case PendampingMenu.notifikasi:
-        builder = (_) => const NotifikasiPage();
+        builder = (pageContext) => NotifikasiPage(
+              demoMode: false,
+              onOpenAssignment: () {
+                final targetBuilder = additionalPages[
+                  PendampingMenu.jadwalPendampingan
+                ];
+
+                if (targetBuilder == null) {
+                  ScaffoldMessenger.of(pageContext).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Halaman Jadwal Pendampingan belum tersedia.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+
+                Navigator.of(pageContext).push(
+                  MaterialPageRoute(
+                    builder: targetBuilder,
+                  ),
+                );
+              },
+            );
         break;
+
+
+
 
       // JADWAL KEGIATAN
       case PendampingMenu.jadwalKegiatan:

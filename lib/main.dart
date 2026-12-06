@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
-
+import 'services/auth_service.dart';
+import 'core/api/token_storage.dart';
 // ==========================================
 // AUTHENTICATION
 // ==========================================
@@ -148,12 +149,48 @@ onLoginSuccess: (role) {
         // BERANDA PENDAMPING
         // ==================================
         '/pendamping': (context) =>
-            _BerandaPendampingTerintegrasi(
-              onLogout: () {
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  '/',
-                  (route) => false,
-                );
+            _PendampingAuthGate(
+              onLogout: () async {
+  try {
+    // CEK JWT SEBELUM LOGOUT
+    final tokenSebelum = await TokenStorage.getToken();
+
+    debugPrint(
+      'JWT SEBELUM LOGOUT: ${tokenSebelum != null && tokenSebelum.isNotEmpty ? "ADA" : "TIDAK ADA"}',
+    );
+
+    // PROSES LOGOUT
+    await AuthService.logout();
+
+    // CEK JWT SETELAH LOGOUT
+    final tokenSesudah = await TokenStorage.getToken();
+
+    debugPrint(
+      'JWT SETELAH LOGOUT: ${tokenSesudah != null && tokenSesudah.isNotEmpty ? "MASIH ADA" : "TERHAPUS"}',
+    );
+
+    if (!context.mounted) return;
+
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      '/login',
+      (route) => false,
+    );
+
+                  Navigator.of(context).pushNamedAndRemoveUntil(
+                    '/login',
+                    (route) => false,
+                  );
+                } catch (error) {
+                  if (!context.mounted) return;
+
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Gagal keluar dari akun. Silakan coba lagi.',
+                      ),
+                    ),
+                  );
+                }
               },
             ),
       },
@@ -287,6 +324,76 @@ class _BerandaPendampingTerintegrasi
           openJadwal();
         },
       ),
+    );
+  }
+}
+
+// ==========================================
+// PROTEKSI HALAMAN PENDAMPING
+// ==========================================
+
+class _PendampingAuthGate extends StatefulWidget {
+  final VoidCallback onLogout;
+
+  const _PendampingAuthGate({
+    required this.onLogout,
+  });
+
+  @override
+  State<_PendampingAuthGate> createState() =>
+      _PendampingAuthGateState();
+}
+
+class _PendampingAuthGateState
+    extends State<_PendampingAuthGate> {
+
+  bool _isAuthenticated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAuthentication();
+  }
+
+  Future<void> _checkAuthentication() async {
+    try {
+      final token = await TokenStorage.getToken();
+
+      if (!mounted) return;
+
+      if (token == null || token.isEmpty) {
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          '/login',
+          (route) => false,
+        );
+        return;
+      }
+
+      setState(() {
+        _isAuthenticated = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        '/login',
+        (route) => false,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isAuthenticated) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    return _BerandaPendampingTerintegrasi(
+      onLogout: widget.onLogout,
     );
   }
 }

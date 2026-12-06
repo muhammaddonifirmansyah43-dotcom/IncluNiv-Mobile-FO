@@ -3,6 +3,10 @@ import '../core/api/api_client.dart';
 import '../core/api/token_storage.dart';
 
 class AuthService {
+  // =====================================================
+  // LOGIN
+  // =====================================================
+
   static Future<Map<String, dynamic>> login({
     required String email,
     required String password,
@@ -34,25 +38,68 @@ class AuthService {
 
     final role = user['role'];
 
-    // Hanya role mobile yang diperbolehkan
     if (role != 'STUDENT' && role != 'MENTOR') {
       throw Exception(
         'Akun ini tidak memiliki akses ke aplikasi mobile',
       );
     }
 
-    // Pastikan sesuai tombol login yang dipilih
     if (role != expectedRole) {
       throw Exception(
         'Akun tidak sesuai dengan jenis pengguna yang dipilih',
       );
     }
 
-    // Token hanya disimpan setelah seluruh validasi berhasil
     await TokenStorage.saveToken(token);
 
     return user;
   }
+
+  // =====================================================
+  // FORGOT PASSWORD
+  // =====================================================
+
+  static Future<void> forgotPassword({
+    required String email,
+  }) async {
+    await ApiClient.post(
+      '/api/auth/forgot-password',
+      {
+        'email': email.trim(),
+        'client': 'mobile',
+      },
+      requiresAuth: false,
+    );
+  }
+
+  // =====================================================
+  // RESET PASSWORD
+  // =====================================================
+
+static Future<void> resetPassword({
+  required String token,
+  required String password,
+  required String confirmPassword,
+}) async {
+  if (token.trim().isEmpty) {
+    throw Exception('Token reset password tidak ditemukan');
+  }
+
+  await ApiClient.post(
+    '/api/auth/reset-password',
+    {
+      'token': token,
+      'newPassword': password,
+      'confirmPassword': confirmPassword,
+    },
+    requiresAuth: false,
+  );
+}
+
+
+  // =====================================================
+  // LOGOUT
+  // =====================================================
 
   static Future<void> logout() async {
     await TokenStorage.clearToken();
