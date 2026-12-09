@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'core/api/token_storage.dart';
 
 // ==========================================
 // AUTHENTICATION
@@ -7,13 +8,12 @@ import 'features/auth/landing/landing_page.dart';
 import 'features/auth/login/login_page.dart';
 import 'features/auth/register/register_page.dart';
 
+// ==========================================
 // SERVICES DAN PROFILE STORE
+// ==========================================
 import 'services/auth_service.dart';
 import 'services/mentor_profile_service.dart';
 import 'shared/models/pendamping_profile_store.dart';
-
-// STATUS AKUN DEMO / AKUN BARU
-import 'shared/models/demo_auth_store.dart';
 
 // ==========================================
 // MAHASISWA DIFABEL
@@ -60,12 +60,15 @@ class IncluNivApp extends StatelessWidget {
     return MaterialApp(
       title: 'IncluNiv',
       debugShowCheckedModeBanner: false,
+
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3B82F6)),
         scaffoldBackgroundColor: Colors.white,
       ),
+
       initialRoute: '/',
+
       routes: {
         // LANDING PAGE
         '/': (context) => LandingPage(
@@ -201,32 +204,43 @@ class _BerandaPendampingTerintegrasi extends StatelessWidget {
     // LAYOUT BERANDA PENDAMPING
     return PendampingHomeShell(
       onLogoutConfirmed: onLogout,
+
       additionalPages: {
         PendampingMenu.jadwalKegiatan: (_) => const JadwalKegiatanPage(),
         PendampingMenu.pengisianJadwal: (_) => const kegiatan.JadwalFormPage(),
         PendampingMenu.jadwalPendampingan: (_) =>
             const JadwalPendampinganPage(),
       },
+
       child: PendampingHomePage(
         showAppBar: false,
+
         onJadwalPerkuliahanTap: () {
           Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const kegiatan.JadwalFormPage()),
           );
         },
-        isNewAccount: isNewPendamping,
+
+        // Status akun baru sebelumnya berasal dari DemoAuthStore.
+        // Saat ini menggunakan autentikasi Backend.
+        isNewAccount: false,
+
         onAkanDatangTap: () {
           openJadwal();
         },
+
         onBerlangsungTap: () {
           openJadwal(jp.JadwalStatus.berlangsung);
         },
+
         onSelesaiTap: () {
           openJadwal(jp.JadwalStatus.selesai);
         },
+
         onOngoingDetailTap: () {
           openJadwal(jp.JadwalStatus.berlangsung);
         },
+
         onNextDetailTap: () {
           openJadwal();
         },
@@ -235,5 +249,73 @@ class _BerandaPendampingTerintegrasi extends StatelessWidget {
   }
 }
 
+// ==========================================
+// PROTEKSI HALAMAN PENDAMPING
+// ==========================================
 
+class _PendampingAuthGate extends StatefulWidget {
+  final VoidCallback onLogout;
 
+  const _PendampingAuthGate({
+    required this.onLogout,
+  });
+
+  @override
+  State<_PendampingAuthGate> createState() =>
+      _PendampingAuthGateState();
+}
+
+class _PendampingAuthGateState
+    extends State<_PendampingAuthGate> {
+
+  bool _isAuthenticated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAuthentication();
+  }
+
+  // MEMERIKSA JWT SEBELUM MEMBUKA HALAMAN PENDAMPING
+  Future<void> _checkAuthentication() async {
+    try {
+      final token = await TokenStorage.getToken();
+
+      if (!mounted) return;
+
+      if (token == null || token.isEmpty) {
+        Navigator.of(context).pushNamedAndRemoveUntil(
+          '/login',
+          (route) => false,
+        );
+        return;
+      }
+
+      setState(() {
+        _isAuthenticated = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        '/login',
+        (route) => false,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isAuthenticated) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    return _BerandaPendampingTerintegrasi(
+      onLogout: widget.onLogout,
+    );
+  }
+}
