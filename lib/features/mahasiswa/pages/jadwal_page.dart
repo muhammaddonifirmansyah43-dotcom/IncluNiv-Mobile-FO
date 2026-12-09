@@ -1,15 +1,19 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
+import '../../pendamping/jadwal_kegiatan/widgets/jadwal_kegiatan_tombol.dart';
+
+import '../core/format_waktu.dart';
 import '../core/mhs_colors.dart';
 import '../data/jadwal_model.dart';
 import '../data/jadwal_store.dart';
-import '../widgets/jadwal_cards.dart';
 import '../widgets/jadwal_kosong.dart';
 import '../widgets/mhs_bars.dart';
 import 'jadwal_form_page.dart';
 
-// Biru tab aktif (sama dengan tombol utama di beranda).
-const Color _biruAktif = Color(0xFF0057C2);
+const Color _navy = Color(0xFF0F2D5B);
+const Color _biruMuda = Color(0xFFF0F3FF);
+const Color _border = Color(0xFFD9E2F2);
+const Color _oranye = Color(0xFFFF7417);
 
 class JadwalPage extends StatefulWidget {
   const JadwalPage({super.key, this.tabAwal = JadwalStatus.akanDatang});
@@ -21,15 +25,14 @@ class JadwalPage extends StatefulWidget {
 }
 
 class _JadwalPageState extends State<JadwalPage> {
-  late JadwalStatus _tab;
+  final store = JadwalStore.instance;
 
   @override
   void initState() {
     super.initState();
-    _tab = widget.tabAwal;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      JadwalStore.instance.muatJadwal();
+      store.muatJadwal();
     });
   }
 
@@ -39,8 +42,6 @@ class _JadwalPageState extends State<JadwalPage> {
     );
 
     if (!mounted || hasil == null) return;
-
-    setState(() => _tab = hasil.statusPada(DateTime.now()));
 
     ScaffoldMessenger.of(
       context,
@@ -53,6 +54,7 @@ class _JadwalPageState extends State<JadwalPage> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -64,13 +66,14 @@ class _JadwalPageState extends State<JadwalPage> {
               ),
               child: const Icon(
                 Icons.delete_outline_rounded,
-                color: Color(0xFFFF7417),
+                color: _oranye,
                 size: 30,
               ),
             ),
             const SizedBox(height: 16),
             const Text(
               'Hapus Jadwal?',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: MhsText.fontFamily,
                 fontSize: 18,
@@ -78,27 +81,40 @@ class _JadwalPageState extends State<JadwalPage> {
                 color: MhsColors.navy,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Text(
               'Apakah kamu yakin ingin menghapus jadwal '
-              '${jadwal.mataKuliah}? Jadwal yang dihapus tidak dapat dikembalikan.',
+              '${jadwal.mataKuliah}? '
+              'Jadwal yang dihapus tidak dapat dikembalikan.',
               textAlign: TextAlign.center,
               style: MhsText.body,
             ),
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
+        actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: _navy,
+              side: const BorderSide(color: Color(0xFFD5DCE8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF7417),
-              foregroundColor: Colors.white,
-            ),
             onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _oranye,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
             child: const Text('Ya, Hapus'),
           ),
         ],
@@ -108,7 +124,7 @@ class _JadwalPageState extends State<JadwalPage> {
     if (konfirmasi != true || !mounted) return;
 
     try {
-      await JadwalStore.instance.hapus(jadwal.id);
+      await store.hapus(jadwal.id);
 
       if (!mounted) return;
 
@@ -125,172 +141,235 @@ class _JadwalPageState extends State<JadwalPage> {
 
   @override
   Widget build(BuildContext context) {
-    final store = JadwalStore.instance;
+    return Scaffold(
+      backgroundColor: MhsColors.white,
+      body: Column(
+        children: [
+          const MhsSubAppBar(logoDiKanan: true),
+          Expanded(
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final daftar = [
+                  ...store.daftar(JadwalStatus.berlangsung),
+                  ...store.daftar(JadwalStatus.akanDatang),
+                ];
 
-    return AnimatedBuilder(
-      animation: store,
-      builder: (context, _) {
-        final daftar = store.daftar(_tab);
-        final tabKosong = daftar.isEmpty;
-        final belumAdaJadwal = store.kosong;
-
-        return Scaffold(
-          backgroundColor: MhsColors.white,
-          floatingActionButton: belumAdaJadwal
-              ? null
-              : FloatingActionButton(
-                  onPressed: _tambah,
-                  tooltip: 'Tambah jadwal',
-                  backgroundColor: MhsColors.blue,
-                  foregroundColor: MhsColors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.add_rounded, size: 30),
-                ),
-          body: Column(
-            children: [
-              const MhsSubAppBar(logoDiKanan: true),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 96),
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
                   children: [
                     const Text(
-                      'Jadwal Pendampingan',
+                      'Jadwal Kegiatan',
                       textAlign: TextAlign.center,
                       style: MhsText.h2,
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'Kelola sesi pendampingan akademik mahasiswa',
+                      'Kelola jadwal kegiatan perkuliahan rutin',
                       textAlign: TextAlign.center,
                       style: MhsText.body,
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        _TabChip(
-                          icon: Icons.edit_calendar_outlined,
-                          label:
-                              'Akan Datang (${store.jumlah(JadwalStatus.akanDatang)})',
-                          aktif: _tab == JadwalStatus.akanDatang,
-                          onTap: () =>
-                              setState(() => _tab = JadwalStatus.akanDatang),
-                        ),
-                        const SizedBox(width: 8),
-                        _TabChip(
-                          icon: Icons.sync_rounded,
-                          label:
-                              'Berlangsung (${store.jumlah(JadwalStatus.berlangsung)})',
-                          aktif: _tab == JadwalStatus.berlangsung,
-                          onTap: () =>
-                              setState(() => _tab = JadwalStatus.berlangsung),
-                        ),
-                        const SizedBox(width: 8),
-                        _TabChip(
-                          icon: Icons.check_circle_outline_rounded,
-                          label:
-                              'Selesai (${store.jumlah(JadwalStatus.selesai)})',
-                          aktif: _tab == JadwalStatus.selesai,
-                          onTap: () =>
-                              setState(() => _tab = JadwalStatus.selesai),
-                        ),
-                      ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: JkTombol(
+                        label: 'Pengisian Jadwal',
+                        icon: Icons.add_box_outlined,
+                        kompak: true,
+                        onPressed: _tambah,
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    if (tabKosong)
-                      JadwalKosongView(
-                        onTambah: belumAdaJadwal ? _tambah : null,
+                    const SizedBox(height: 18),
+                    if (store.sedangMemuat && daftar.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 70),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (daftar.isEmpty)
+                      const JadwalKosongView(
+                        pesan:
+                            'Belum ada jadwal perkuliahan. '
+                            'Silakan pilih Pengisian Jadwal untuk '
+                            'menambahkan jadwal kuliah rutin.',
                       )
                     else
-                      for (final j in daftar)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: JadwalDetailCard(
-                            jadwal: j,
-                            onHapus: _tab == JadwalStatus.akanDatang
-                                ? () => _konfirmasiHapus(j)
-                                : null,
+                      for (final hari in daftarHari) ...[
+                        if (daftar.any((j) => j.hari == hari)) ...[
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              top: 8,
+                              bottom: 10,
+                              left: 4,
+                            ),
+                            child: Text(
+                              hari,
+                              style: const TextStyle(
+                                fontFamily: MhsText.fontFamily,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: _navy,
+                              ),
+                            ),
                           ),
-                        ),
+                          for (final jadwal in daftar.where(
+                            (j) => j.hari == hari,
+                          ))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _KartuJadwal(
+                                jadwal: jadwal,
+                                onHapus: () => _konfirmasiHapus(jadwal),
+                              ),
+                            ),
+                        ],
+                      ],
                   ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _TabChip extends StatelessWidget {
-  const _TabChip({
-    required this.icon,
-    required this.label,
-    required this.aktif,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool aktif;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final warna = aktif ? MhsColors.white : MhsColors.navy;
-    final radius = BorderRadius.circular(12);
-
-    return Expanded(
-      child: Container(
-        height: 42,
-        decoration: BoxDecoration(
-          color: aktif ? _biruAktif : MhsColors.white,
-          borderRadius: radius,
-          boxShadow: [
-            BoxShadow(
-              color: aktif
-                  ? _biruAktif.withValues(alpha: 0.1)
-                  : const Color(0x260F2D5B),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: radius,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Center(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 15, color: warna),
-                      const SizedBox(width: 4),
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontFamily: MhsText.fontFamily,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: warna,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                );
+              },
             ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
+
+class _KartuJadwal extends StatelessWidget {
+  const _KartuJadwal({required this.jadwal, required this.onHapus});
+
+  final Jadwal jadwal;
+  final VoidCallback onHapus;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _biruMuda,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A0F2D5B),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
+            child: Row(
+              children: [
+                const Icon(Icons.menu_book_outlined, size: 22, color: _navy),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    jadwal.mataKuliah,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: MhsText.fontFamily,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: _navy,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x1A0F2D5B),
+                  blurRadius: 6,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                _BarisDetail(label: 'Hari', nilai: jadwal.hari),
+                const SizedBox(height: 8),
+                _BarisDetail(label: 'Waktu', nilai: jadwal.rentangJam),
+                if (jadwal.gedung.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _BarisDetail(label: 'Gedung / Lokasi', nilai: jadwal.gedung),
+                ],
+                if (jadwal.ruangan.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _BarisDetail(label: 'Ruang', nilai: jadwal.ruangan),
+                ],
+                if (jadwal.dosen != null &&
+                    jadwal.dosen!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _BarisDetail(label: 'Dosen', nilai: jadwal.dosen!),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Align(
+       alignment: Alignment.centerRight,
+       child: TextButton.icon(
+         onPressed: onHapus,
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                size: 18,
+                color: _oranye,
+              ),
+              label: const Text('Hapus Jadwal'),
+              style: TextButton.styleFrom(
+                foregroundColor: _oranye,
+                textStyle: const TextStyle(
+                  fontFamily: MhsText.fontFamily,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BarisDetail extends StatelessWidget {
+  const _BarisDetail({required this.label, required this.nilai});
+
+  final String label;
+  final String nilai;
+
+  @override
+  Widget build(BuildContext context) {
+    const gaya = TextStyle(
+      fontFamily: MhsText.fontFamily,
+      fontSize: 12,
+      color: _navy,
+      height: 1.3,
+    );
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 105,
+          child: Text(label, style: gaya.copyWith(fontWeight: FontWeight.w800)),
+        ),
+        const Text(':  ', style: gaya),
+        Expanded(child: Text(nilai, style: gaya)),
+      ],
+    );
+  }
+}
+

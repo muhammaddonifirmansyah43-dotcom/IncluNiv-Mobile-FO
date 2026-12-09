@@ -1,7 +1,7 @@
-
 import 'package:flutter/material.dart';
 
 import '../../../../../shared/models/pendamping_profile_store.dart';
+import '../../../../../shared/models/demo_auth_store.dart';
 
 import '../../data/pendampingan_dummy.dart';
 import '../home_style.dart';
@@ -14,7 +14,7 @@ import '../../../jadwal_pendampingan/controller/jadwal_controller.dart';
 import '../../../jadwal_pendampingan/data/jadwal_dummy.dart';
 import '../../../jadwal_pendampingan/presentation/widgets/empty_state.dart';
 
-class PendampingHomePage extends StatelessWidget {
+class PendampingHomePage extends StatefulWidget {
   final VoidCallback? onMenuTap;
   final bool showAppBar;
   final bool isNewAccount;
@@ -40,6 +40,44 @@ class PendampingHomePage extends StatelessWidget {
   });
 
   @override
+  State<PendampingHomePage> createState() => _PendampingHomePageState();
+}
+
+class _PendampingHomePageState extends State<PendampingHomePage> {
+  bool get isNewAccount => widget.isNewAccount;
+  VoidCallback? get onMenuTap => widget.onMenuTap;
+  VoidCallback? get onAkanDatangTap => widget.onAkanDatangTap;
+  VoidCallback? get onBerlangsungTap => widget.onBerlangsungTap;
+  VoidCallback? get onSelesaiTap => widget.onSelesaiTap;
+  VoidCallback? get onOngoingDetailTap => widget.onOngoingDetailTap;
+  VoidCallback? get onNextDetailTap => widget.onNextDetailTap;
+  VoidCallback? get onJadwalPerkuliahanTap => widget.onJadwalPerkuliahanTap;
+  bool get showAppBar => widget.showAppBar;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Data assignment backend dimuat saat Beranda Pendamping dibuka.
+    // Akun demo dan akun baru tetap menggunakan data lokal masing-masing.
+    if (DemoAuthStore.instance.isBackendPendampingLogin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final store = JadwalDataStore.instance;
+        if (!mounted || store.backendLoaded) return;
+
+        try {
+          await Future.wait([
+            store.loadBackendAssignments(),
+            store.loadBackendAttendanceHistory(),
+          ]);
+        } catch (e) {
+          debugPrint('Gagal memuat data beranda pendamping: $e');
+        }
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: HomeColors.white,
@@ -50,11 +88,7 @@ class PendampingHomePage extends StatelessWidget {
               elevation: 0,
               scrolledUnderElevation: 0,
               leading: IconButton(
-                icon: const Icon(
-                  Icons.menu,
-                  color: HomeColors.navy,
-                  size: 28,
-                ),
+                icon: const Icon(Icons.menu, color: HomeColors.navy, size: 28),
                 onPressed: onMenuTap,
               ),
             )
@@ -67,41 +101,28 @@ class PendampingHomePage extends StatelessWidget {
             bottom: false,
             child: SingleChildScrollView(
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight,
-                ),
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
                 child: Stack(
                   children: [
-                    const Positioned.fill(
-                      child: HomeBackground(),
-                    ),
+                    const Positioned.fill(child: HomeBackground()),
 
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        20,
-                        24,
-                        20,
-                        32,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // SAPAAN
                           AnimatedBuilder(
-                            animation:
-                                PendampingProfileStore.instance,
+                            animation: PendampingProfileStore.instance,
                             builder: (context, _) {
-                              final nama =
-                                  PendampingProfileStore
-                                      .instance.nama.trim();
+                              final nama = PendampingProfileStore.instance.nama
+                                  .trim();
 
                               final namaTampil = nama.isNotEmpty
                                   ? nama
                                   : isNewAccount
-                                      ? 'Pendamping'
-                                      : PendampingHomeDummy
-                                          .namaPendamping;
+                                  ? 'Pendamping'
+                                  : PendampingHomeDummy.namaPendamping;
 
                               return Text(
                                 'Halo, $namaTampil!',
@@ -132,8 +153,7 @@ class PendampingHomePage extends StatelessWidget {
                             _emptyDashboard()
                           else
                             AnimatedBuilder(
-                              animation:
-                                  JadwalDataStore.instance,
+                              animation: JadwalDataStore.instance,
                               builder: (context, _) {
                                 return _filledDashboard();
                               },
@@ -180,8 +200,7 @@ class PendampingHomePage extends StatelessWidget {
                 icon: Icons.play_arrow_rounded,
                 label: 'Berlangsung',
                 iconColor: HomeColors.orange,
-                iconBackground:
-                    HomeColors.orange.withAlpha(35),
+                iconBackground: HomeColors.orange.withAlpha(35),
                 cardColor: HomeColors.white,
                 textColor: HomeColors.orange,
                 showDot: true,
@@ -196,8 +215,7 @@ class PendampingHomePage extends StatelessWidget {
                 icon: Icons.check_circle_outline,
                 label: 'Selesai',
                 iconColor: HomeColors.white,
-                iconBackground:
-                    HomeColors.white.withAlpha(25),
+                iconBackground: HomeColors.white.withAlpha(25),
                 cardColor: HomeColors.navy,
                 textColor: HomeColors.white,
                 dark: true,
@@ -214,22 +232,15 @@ class PendampingHomePage extends StatelessWidget {
           height: 43,
           child: ElevatedButton.icon(
             onPressed: onJadwalPerkuliahanTap,
-            icon: const Icon(
-              Icons.event_note_outlined,
-              size: 18,
-            ),
+            icon: const Icon(Icons.event_note_outlined, size: 18),
             label: const Text(
               'Jadwal Perkuliahan',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF0057C8),
               foregroundColor: Colors.white,
-              disabledBackgroundColor:
-                  const Color(0xFF0057C8),
+              disabledBackgroundColor: const Color(0xFF0057C8),
               disabledForegroundColor: Colors.white,
               elevation: 3,
               shadowColor: Colors.black.withAlpha(55),
@@ -244,9 +255,7 @@ class PendampingHomePage extends StatelessWidget {
 
         Text(
           'Pendampingan Sedang Berlangsung',
-          style: HomeText.sectionTitle.copyWith(
-            fontSize: 16,
-          ),
+          style: HomeText.sectionTitle.copyWith(fontSize: 16),
         ),
 
         const Center(
@@ -284,19 +293,12 @@ class PendampingHomePage extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Container(
           height: 88,
-          padding: const EdgeInsets.fromLTRB(
-            9,
-            12,
-            9,
-            9,
-          ),
+          padding: const EdgeInsets.fromLTRB(9, 12, 9, 9),
           decoration: BoxDecoration(
             color: cardColor,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: dark
-                  ? HomeColors.navy
-                  : const Color(0xFFE8EAF0),
+              color: dark ? HomeColors.navy : const Color(0xFFE8EAF0),
               width: 1,
             ),
             boxShadow: const [
@@ -309,8 +311,7 @@ class PendampingHomePage extends StatelessWidget {
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment:
-                MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
@@ -319,14 +320,9 @@ class PendampingHomePage extends StatelessWidget {
                     height: 29,
                     decoration: BoxDecoration(
                       color: iconBackground,
-                      borderRadius:
-                          BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(
-                      icon,
-                      size: 16,
-                      color: iconColor,
-                    ),
+                    child: Icon(icon, size: 16, color: iconColor),
                   ),
 
                   if (showDot) ...[
@@ -344,7 +340,7 @@ class PendampingHomePage extends StatelessWidget {
                     const Spacer(),
 
                   Text(
-                    '–',
+                    'â€“',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
@@ -381,22 +377,42 @@ class PendampingHomePage extends StatelessWidget {
 
   Widget _filledDashboard() {
     final store = JadwalDataStore.instance;
+    final isBackendAccount = DemoAuthStore.instance.isBackendPendampingLogin;
 
-    // Jumlah diambil dari data Jadwal Pendampingan.
+    // Akun backend membaca assignment dari database.
+    // Akun demo tetap membaca data dummy seperti sebelumnya.
     final akanDatang = store.count(
       JadwalStatus.akanDatang,
       isNewAccount: false,
+      isBackendAccount: isBackendAccount,
     );
 
     final berlangsung = store.count(
       JadwalStatus.berlangsung,
       isNewAccount: false,
+      isBackendAccount: isBackendAccount,
     );
 
-    final selesai = store.count(
-      JadwalStatus.selesai,
-      isNewAccount: false,
-    );
+    // Riwayat selesai backend berasal dari data kehadiran.
+    final selesai = isBackendAccount
+        ? store.attendanceHistoryItems().length
+        : store.count(JadwalStatus.selesai, isNewAccount: false);
+
+    final backendItems = isBackendAccount
+        ? store.itemsFor(isNewAccount: false, isBackendAccount: true)
+        : <JadwalItem>[];
+
+    final backendOngoing = isBackendAccount
+        ? _toPendampinganItem(
+            _firstByStatus(backendItems, JadwalStatus.berlangsung),
+          )
+        : PendampingHomeDummy.berlangsung;
+
+    final backendUpcoming = isBackendAccount
+        ? _toPendampinganItem(
+            _firstByStatus(backendItems, JadwalStatus.akanDatang),
+          )
+        : PendampingHomeDummy.selanjutnya;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -417,9 +433,7 @@ class PendampingHomePage extends StatelessWidget {
                 onTap: onAkanDatangTap,
               ),
             ),
-
             const SizedBox(width: 12),
-
             Expanded(
               child: StatCard(
                 icon: Icons.play_arrow_rounded,
@@ -427,17 +441,14 @@ class PendampingHomePage extends StatelessWidget {
                 label: 'Berlangsung',
                 background: HomeColors.white,
                 iconColor: HomeColors.orange,
-                iconBackground:
-                    HomeColors.orange.withAlpha(46),
+                iconBackground: HomeColors.orange.withAlpha(46),
                 textColor: HomeColors.orange,
                 countColor: HomeColors.orange,
                 showDot: true,
                 onTap: onBerlangsungTap,
               ),
             ),
-
             const SizedBox(width: 12),
-
             Expanded(
               child: StatCard(
                 icon: Icons.check_circle_outline,
@@ -445,8 +456,7 @@ class PendampingHomePage extends StatelessWidget {
                 label: 'Selesai',
                 background: HomeColors.navy,
                 iconColor: HomeColors.white,
-                iconBackground:
-                    HomeColors.white.withAlpha(30),
+                iconBackground: HomeColors.white.withAlpha(30),
                 textColor: HomeColors.white,
                 countColor: HomeColors.white,
                 onTap: onSelesaiTap,
@@ -460,35 +470,58 @@ class PendampingHomePage extends StatelessWidget {
         // PENDAMPINGAN BERLANGSUNG
         Text(
           'Pendampingan Sedang Berlangsung',
-          style: HomeText.sectionTitle.copyWith(
-            fontSize: 16,
-          ),
+          style: HomeText.sectionTitle.copyWith(fontSize: 16),
         ),
 
         const SizedBox(height: 14),
 
-        OngoingSessionCard(
-          item: PendampingHomeDummy.berlangsung,
-          onDetailTap: onOngoingDetailTap,
-        ),
+        if (backendOngoing != null)
+          OngoingSessionCard(
+            item: backendOngoing,
+            onDetailTap: onOngoingDetailTap,
+          )
+        else
+          const EmptyState(
+            title: 'Belum ada pendampingan berlangsung',
+            message: 'Jadwal pendampingan yang sedang berlangsung akan tampil di sini.',
+          ),
 
         const SizedBox(height: 28),
 
         // PENDAMPINGAN SELANJUTNYA
         Text(
           'Pendampingan Selanjutnya',
-          style: HomeText.sectionTitle.copyWith(
-            fontSize: 16,
-          ),
+          style: HomeText.sectionTitle.copyWith(fontSize: 16),
         ),
 
         const SizedBox(height: 14),
 
-        NextSessionCard(
-          item: PendampingHomeDummy.selanjutnya,
-          onDetailTap: onNextDetailTap,
-        ),
+        if (backendUpcoming != null)
+          NextSessionCard(item: backendUpcoming, onDetailTap: onNextDetailTap)
+        else
+          const EmptyState(
+            title: 'Belum ada pendampingan selanjutnya',
+            message: 'Jadwal pendampingan berikutnya akan tampil di sini.',
+          ),
       ],
+    );
+  }
+
+  JadwalItem? _firstByStatus(List<JadwalItem> items, JadwalStatus status) {
+    for (final item in items) {
+      if (item.status == status) return item;
+    }
+    return null;
+  }
+
+  PendampinganItem? _toPendampinganItem(JadwalItem? item) {
+    if (item == null) return null;
+
+    return PendampinganItem(
+      namaMahasiswa: item.mahasiswa,
+      jam: item.jam,
+      lokasi: item.lokasi,
+      fotoUrl: item.fotoUrl,
     );
   }
 }

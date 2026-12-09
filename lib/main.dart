@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 // ==========================================
 // AUTHENTICATION
@@ -20,6 +20,7 @@ import 'shared/models/demo_auth_store.dart';
 // ==========================================
 import 'features/mahasiswa/pages/beranda_page.dart';
 import 'features/mahasiswa/data/jadwal_store.dart';
+import 'features/mahasiswa/data/pendampingan_store.dart';
 import 'features/mahasiswa/data/profil_store.dart';
 
 // ==========================================
@@ -99,9 +100,11 @@ class IncluNivApp extends StatelessWidget {
               if (DemoAuthStore.instance.isDemoMahasiswaLogin) {
                 // Akun demo menggunakan data dummy.
                 JadwalStore.instance.isiDataContoh();
+                PendampinganStore.instance.isiDataContoh();
               } else {
                 // Akun backend menggunakan data database.
                 JadwalStore.instance.kosongkan();
+                PendampinganStore.instance.kosongkan();
 
                 // Ambil profil mahasiswa.
                 await ProfilStore.instance.ambilProfil();
@@ -111,6 +114,13 @@ class IncluNivApp extends StatelessWidget {
                   await JadwalStore.instance.muatJadwal();
                 } catch (e) {
                   debugPrint('Gagal memuat jadwal mahasiswa: $e');
+                }
+
+                // Ambil jadwal pendampingan mahasiswa dari backend.
+                try {
+                  await PendampinganStore.instance.muatPenugasan();
+                } catch (e) {
+                  debugPrint('Gagal memuat pendampingan mahasiswa: $e');
                 }
               }
             }
@@ -224,3 +234,6 @@ class _BerandaPendampingTerintegrasi extends StatelessWidget {
     );
   }
 }
+
+
+
