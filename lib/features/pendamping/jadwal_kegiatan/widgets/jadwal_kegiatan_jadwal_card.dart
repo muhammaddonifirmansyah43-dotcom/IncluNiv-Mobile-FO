@@ -5,40 +5,34 @@ import '../data/jadwal_kegiatan_model.dart';
 import 'jadwal_kegiatan_theme.dart';
 
 /// Kartu Jadwal Kegiatan sesuai desain Figma.
-/// Warna background kartu: #F0F3FF
 class JkJadwalCard extends StatelessWidget {
   const JkJadwalCard({
     super.key,
     required this.jadwal,
     this.onTap,
+    this.onHapus,
   });
 
   final JadwalKegiatan jadwal;
   final VoidCallback? onTap;
+  final VoidCallback? onHapus;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: const Color(0xFFF0F3FF),
       borderRadius: BorderRadius.circular(16),
-
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-
         child: Container(
           padding: const EdgeInsets.all(12),
-
           decoration: BoxDecoration(
-            // WARNA LIGHT BLUE FINAL SESUAI FIGMA
             color: const Color(0xFFF0F3FF),
-
             borderRadius: BorderRadius.circular(16),
-
             border: Border.all(
               color: JkColors.border,
             ),
-
             boxShadow: const [
               BoxShadow(
                 color: JkColors.shadow,
@@ -47,21 +41,12 @@ class JkJadwalCard extends StatelessWidget {
               ),
             ],
           ),
-
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // =================================
               // NAMA MATA KULIAH
-              // =================================
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  6,
-                  4,
-                  6,
-                  0,
-                ),
-
+                padding: const EdgeInsets.fromLTRB(6, 4, 6, 0),
                 child: Row(
                   children: [
                     const Icon(
@@ -69,15 +54,12 @@ class JkJadwalCard extends StatelessWidget {
                       size: 22,
                       color: JkColors.navy,
                     ),
-
                     const SizedBox(width: 12),
-
                     Expanded(
                       child: Text(
                         jadwal.mataKuliah,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -91,19 +73,13 @@ class JkJadwalCard extends StatelessWidget {
 
               const SizedBox(height: 12),
 
-              // =================================
-              // TABEL DETAIL JADWAL
-              // BACKGROUND TETAP PUTIH
-              // =================================
+              // DETAIL JADWAL
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
-
                 decoration: BoxDecoration(
                   color: JkColors.white,
-
                   borderRadius: BorderRadius.circular(12),
-
                   boxShadow: const [
                     BoxShadow(
                       color: JkColors.shadow,
@@ -112,34 +88,23 @@ class JkJadwalCard extends StatelessWidget {
                     ),
                   ],
                 ),
-
                 child: Column(
                   children: [
-                    // HARI DAN TANGGAL
                     _Baris(
                       label: 'Hari, Tanggal',
                       nilai: jadwal.hariTanggalLabel,
                     ),
-
                     const SizedBox(height: 8),
-
-                    // WAKTU
                     _Baris(
                       label: 'Waktu',
                       nilai: jadwal.waktuLabel,
                     ),
-
                     const SizedBox(height: 8),
-
-                    // GEDUNG
                     _Baris(
                       label: 'Gedung',
                       nilai: jadwal.gedung,
                     ),
-
                     const SizedBox(height: 8),
-
-                    // RUANG
                     _Baris(
                       label: 'Ruang',
                       nilai: jadwal.ruangan,
@@ -147,6 +112,23 @@ class JkJadwalCard extends StatelessWidget {
                   ],
                 ),
               ),
+
+              // TOMBOL HAPUS DI POJOK KANAN BAWAH
+              if (onHapus != null) ...[
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: IconButton(
+                    tooltip: 'Hapus Jadwal',
+                    onPressed: onHapus,
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: Color(0xFFE07845),
+                      size: 23,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -155,9 +137,7 @@ class JkJadwalCard extends StatelessWidget {
   }
 }
 
-// ==========================================
 // KOMPONEN BARIS DETAIL JADWAL
-// ==========================================
 
 class _Baris extends StatelessWidget {
   const _Baris({
@@ -178,9 +158,7 @@ class _Baris extends StatelessWidget {
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-
       children: [
-        // LABEL
         SizedBox(
           width: 92,
           child: Text(
@@ -190,14 +168,10 @@ class _Baris extends StatelessWidget {
             ),
           ),
         ),
-
-        // TITIK DUA
         const Text(
           ':  ',
           style: gaya,
         ),
-
-        // NILAI
         Expanded(
           child: Text(
             nilai,

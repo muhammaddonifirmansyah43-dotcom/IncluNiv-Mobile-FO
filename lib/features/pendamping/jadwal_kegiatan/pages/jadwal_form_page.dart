@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -10,7 +11,7 @@ import '../widgets/jadwal_kegiatan_top_bar.dart';
 class JadwalFormPage extends StatefulWidget {
   const JadwalFormPage({super.key, this.onSimpan});
 
-  /// Jika diisi, jadwal diserahkan ke callback ini (bukan ke JadwalKegiatanStore).
+  /// Jika diisi, jadwal diserahkan ke callback ini.
   final void Function(JadwalKegiatan jadwal)? onSimpan;
 
   @override
@@ -24,15 +25,14 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
   final _gedung = TextEditingController();
   final _ruang = TextEditingController();
 
-  // Controller untuk input jam manual.
   final _jamMulaiController = TextEditingController();
   final _jamSelesaiController = TextEditingController();
 
   String? _hari;
-  DateTime? _tanggal;
   TimeOfDay? _mulai;
   TimeOfDay? _selesai;
   Map<String, String> _error = {};
+  bool _sedangMenyimpan = false;
 
   @override
   void dispose() {
@@ -52,7 +52,6 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
     }
   }
 
-  // Mengubah input teks menjadi TimeOfDay.
   void _ubahJam(String value, {required bool mulai}) {
     final cocok = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$').firstMatch(value);
 
@@ -78,65 +77,12 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
     });
   }
 
-  // Memilih tanggal. Jika hari sudah dipilih, hanya tanggal dengan hari
-  // yang sama yang bisa dipilih.
-  Future<void> _pilihTanggal() async {
-    final now = DateTime.now();
-    final awal = DateTime(now.year, now.month, now.day);
-
-    final batasAwal = awal.subtract(const Duration(days: 365));
-    final batasAkhir = awal.add(const Duration(days: 730));
-
-    final idx = _hari == null ? null : JkFormat.hari.indexOf(_hari!) + 1;
-    bool cocokHari(DateTime d) => idx == null || d.weekday == idx;
-
-    var initial = _tanggal ?? awal;
-
-    if (initial.isBefore(batasAwal)) {
-      initial = batasAwal;
-    } else if (initial.isAfter(batasAkhir)) {
-      initial = batasAkhir;
-    }
-
-    // Geser ke tanggal terdekat yang sesuai hari yang dipilih,
-    // supaya initialDate valid untuk selectableDayPredicate.
-    var langkah = 0;
-    while (!cocokHari(initial) && langkah < 7) {
-      initial = initial.add(const Duration(days: 1));
-      langkah++;
-    }
-    if (initial.isAfter(batasAkhir)) {
-      initial = initial.subtract(const Duration(days: 7));
-    }
-
-    final hasil = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: batasAwal,
-      lastDate: batasAkhir,
-      selectableDayPredicate: cocokHari,
-      helpText: 'Pilih tanggal',
-    );
-
-    if (hasil == null || !mounted) return;
-
-    setState(() {
-      _tanggal = hasil;
-      _hari ??= JkFormat.namaHari(hasil);
-
-      _error = Map.of(_error)
-        ..remove('tanggal')
-        ..remove('hari');
-    });
-  }
-
-  /// Menandai SEMUA kolom yang belum terisi sekaligus.
+  /// Menandai semua kolom yang belum terisi sekaligus.
   bool _validasi() {
     final e = <String, String>{};
 
     if (_mk.text.trim().isEmpty) e['mk'] = _pesanWajib;
     if (_hari == null) e['hari'] = _pesanWajib;
-    if (_tanggal == null) e['tanggal'] = _pesanWajib;
 
     if (_jamMulaiController.text.trim().isEmpty) {
       e['mulai'] = _pesanWajib;
@@ -159,27 +105,41 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
     return e.isEmpty;
   }
 
-  void _simpan() {
-    if (!_validasi()) return;
+  Future<void> _simpan() async {
+    if (_sedangMenyimpan || !_validasi()) return;
+
+    setState(() => _sedangMenyimpan = true);
 
     final jadwal = JadwalKegiatan(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       mataKuliah: _mk.text.trim(),
       hari: _hari!,
-      tanggal: _tanggal!,
       jamMulai: _mulai!,
       jamSelesai: _selesai!,
       gedung: _gedung.text.trim(),
       ruangan: _ruang.text.trim(),
     );
 
-    if (widget.onSimpan != null) {
-      widget.onSimpan!(jadwal);
-    } else {
-      JadwalKegiatanStore.instance.tambah(jadwal);
-    }
+    try {
+      if (widget.onSimpan != null) {
+        widget.onSimpan!(jadwal);
+      } else {
+        await JadwalKegiatanStore.instance.tambah(jadwal);
+      }
 
-    Navigator.of(context).pop(jadwal);
+      if (!mounted) return;
+      Navigator.of(context).pop(jadwal);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyimpan jadwal: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _sedangMenyimpan = false);
+      }
+    }
   }
 
   @override
@@ -231,52 +191,25 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _Kolom(
-                            label: 'Hari Pertemuan',
-                            error: _error['hari'],
-                            child: _KotakDropdown(
-                              nilai: _hari,
-                              hint: 'Pilih hari',
-                              adaError: _error.containsKey('hari'),
-                              onChanged: (v) {
-                                if (v == null) return;
-                                setState(() {
-                                  _hari = v;
-                                  final idx = JkFormat.hari.indexOf(v) + 1;
 
-                                  if (_tanggal != null &&
-                                      _tanggal!.weekday != idx) {
-                                    _tanggal = null;
-                                  }
-
-                                  _error = Map.of(_error)..remove('hari');
-                                });
-                              },
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _Kolom(
-                            label: 'Tanggal',
-                            error: _error['tanggal'],
-                            child: _KotakPilih(
-                              teks: _tanggal == null
-                                  ? null
-                                  : JkFormat.tanggalSingkat(_tanggal!),
-                              hint: '23 Okt 2024',
-                              icon: Icons.calendar_today_outlined,
-                              adaError: _error.containsKey('tanggal'),
-                              onTap: _pilihTanggal,
-                            ),
-                          ),
-                        ),
-                      ],
+                    // Hari menggunakan lebar penuh karena tanggal dihapus.
+                    _Kolom(
+                      label: 'Hari Pertemuan',
+                      error: _error['hari'],
+                      child: _KotakDropdown(
+                        nilai: _hari,
+                        hint: 'Pilih hari',
+                        adaError: _error.containsKey('hari'),
+                        onChanged: (v) {
+                          if (v == null) return;
+                          setState(() {
+                            _hari = v;
+                            _error = Map.of(_error)..remove('hari');
+                          });
+                        },
+                      ),
                     ),
+
                     const SizedBox(height: 14),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,10 +296,16 @@ class _JadwalFormPageState extends State<JadwalFormPage> {
                       const SizedBox(height: 12),
                     ],
                     JkTombol(
-                      label: 'Simpan Jadwal',
+                      label: _sedangMenyimpan
+                          ? 'Menyimpan...'
+                          : 'Simpan Jadwal',
                       icon: Icons.check_circle_outline_rounded,
                       background: JkColors.orange,
-                      onPressed: _simpan,
+                      onPressed: () {
+                          if (!_sedangMenyimpan) {
+                             _simpan();
+                    }
+                   },
                     ),
                     const SizedBox(height: 10),
                     JkTombol(
@@ -491,7 +430,6 @@ class _InputTeks extends StatelessWidget {
   }
 }
 
-// Input jam manual dengan format HH:mm.
 class _InputJam extends StatelessWidget {
   const _InputJam({
     required this.controller,
@@ -522,48 +460,6 @@ class _InputJam extends StatelessWidget {
           hintText: '08:00',
           hintStyle: _hintStyle,
           counterText: '',
-        ),
-      ),
-    );
-  }
-}
-
-class _KotakPilih extends StatelessWidget {
-  const _KotakPilih({
-    required this.teks,
-    required this.hint,
-    required this.icon,
-    required this.adaError,
-    required this.onTap,
-  });
-
-  final String? teks;
-  final String hint;
-  final IconData icon;
-  final bool adaError;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: _kotak(adaError),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                teks ?? hint,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: teks == null ? _hintStyle : _isiStyle,
-              ),
-            ),
-            Icon(icon, size: 16, color: JkColors.hint),
-          ],
         ),
       ),
     );

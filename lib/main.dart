@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'core/api/token_storage.dart';
 
@@ -21,6 +20,8 @@ import 'shared/models/pendamping_profile_store.dart';
 // ==========================================
 import 'features/mahasiswa/pages/beranda_page.dart';
 import 'features/mahasiswa/data/jadwal_store.dart';
+import 'features/mahasiswa/data/pendampingan_store.dart';
+import 'features/mahasiswa/data/profil_store.dart';
 
 // ==========================================
 // PENDAMPING
@@ -35,8 +36,7 @@ import 'features/pendamping/jadwal_kegiatan/pages/jadwal_form_page.dart'
 
 // JADWAL PENDAMPINGAN
 import 'features/pendamping/jadwal_pendampingan/presentation/pages/jadwal_pendampingan_page.dart';
-import 'features/pendamping/jadwal_pendampingan/data/jadwal_dummy.dart'
-    as jp;
+import 'features/pendamping/jadwal_pendampingan/data/jadwal_dummy.dart' as jp;
 
 // ==========================================
 // ENTRY POINT APLIKASI
@@ -63,9 +63,7 @@ class IncluNivApp extends StatelessWidget {
 
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF3B82F6),
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3B82F6)),
         scaffoldBackgroundColor: Colors.white,
       ),
 
@@ -74,92 +72,107 @@ class IncluNivApp extends StatelessWidget {
       routes: {
         // LANDING PAGE
         '/': (context) => LandingPage(
-              onRegister: () {
-                Navigator.of(context).pushNamed('/register');
-              },
-              onLogin: () {
-                Navigator.of(context).pushNamed('/login');
-              },
-            ),
+          onRegister: () {
+            Navigator.of(context).pushNamed('/register');
+          },
+          onLogin: () {
+            Navigator.of(context).pushNamed('/login');
+          },
+        ),
 
         // REGISTER
         '/register': (context) => RegisterPage(
-              onLogin: () {
-                Navigator.of(context).pushReplacementNamed('/login');
-              },
-              onRegistered: () {
-                Navigator.of(context).pushReplacementNamed('/login');
-              },
-            ),
+          onLogin: () {
+            Navigator.of(context).pushReplacementNamed('/login');
+          },
+          onRegistered: () {
+            Navigator.of(context).pushReplacementNamed('/login');
+          },
+        ),
 
         // LOGIN
         '/login': (context) => LoginPage(
-              onRegister: () {
-                Navigator.of(context).pushNamed('/register');
-              },
+          onRegister: () {
+            Navigator.of(context).pushNamed('/register');
+          },
+          onLoginSuccess: (role) async {
+            // ==========================================
+            // MENGATUR DATA DASHBOARD MAHASISWA
+            // ==========================================
+            if (role == 'Mahasiswa') {
+              if (DemoAuthStore.instance.isDemoMahasiswaLogin) {
+                // Akun demo menggunakan data dummy.
+                JadwalStore.instance.isiDataContoh();
+                PendampinganStore.instance.isiDataContoh();
+              } else {
+                // Akun backend menggunakan data database.
+                JadwalStore.instance.kosongkan();
+                PendampinganStore.instance.kosongkan();
 
-              onLoginSuccess: (role) async {
-                // MENGATUR DATA DASHBOARD MAHASISWA
-                if (role == 'Mahasiswa') {
-                  JadwalStore.instance.kosongkan();
+                // Ambil profil mahasiswa.
+                await ProfilStore.instance.ambilProfil();
+
+                // Ambil jadwal kuliah mahasiswa.
+                try {
+                  await JadwalStore.instance.muatJadwal();
+                } catch (e) {
+                  debugPrint('Gagal memuat jadwal mahasiswa: $e');
                 }
 
-                // SINKRONISASI PROFIL PENDAMPING DARI BACKEND
-                if (role == 'Pendamping') {
-                  final profile =
-                      await MentorProfileService.getMyProfile();
-
-                  PendampingProfileStore.instance.syncFromApi(profile);
+                // Ambil jadwal pendampingan mahasiswa dari backend.
+                try {
+                  await PendampinganStore.instance.muatPenugasan();
+                } catch (e) {
+                  debugPrint('Gagal memuat pendampingan mahasiswa: $e');
                 }
+              }
+            }
 
-                // CEK CONTEXT SETELAH PROSES ASYNC
-                if (!context.mounted) return;
+            // ==========================================
+            // SINKRONISASI PROFIL PENDAMPING
+            // ==========================================
+            if (role == 'Pendamping') {
+              final profile = await MentorProfileService.getMyProfile();
 
-                // MENENTUKAN BERANDA SESUAI AKTOR
-                final tujuan = role == 'Pendamping'
-                    ? '/pendamping'
-                    : '/mahasiswa';
+              PendampingProfileStore.instance.syncFromApi(profile);
+            }
 
-                // HAPUS RIWAYAT HALAMAN LOGIN
-                Navigator.of(context).pushNamedAndRemoveUntil(
-                  tujuan,
-                  (route) => false,
-                );
-              },
-            ),
+            // CEK CONTEXT SETELAH PROSES ASYNC
+            if (!context.mounted) return;
 
+            // MENENTUKAN BERANDA SESUAI AKTOR
+            final tujuan = role == 'Pendamping' ? '/pendamping' : '/mahasiswa';
+
+            // HAPUS RIWAYAT HALAMAN LOGIN
+            Navigator.of(context)
+                .pushNamedAndRemoveUntil(tujuan, (route) => false);
+          },
+        ),
+
+        // ==========================================
         // BERANDA MAHASISWA DIFABEL
+        // ==========================================
         '/mahasiswa': (context) => const BerandaMahasiswaPage(),
 
         // ==========================================
-        // BERANDA PENDAMPING + ROUTE GUARD
+        // BERANDA PENDAMPING
         // ==========================================
-        '/pendamping': (context) => _PendampingAuthGate(
-              onLogout: () async {
-                try {
-                  // HAPUS JWT DARI PENYIMPANAN
-                  await AuthService.logout();
+        '/pendamping': (context) => _BerandaPendampingTerintegrasi(
+          onLogout: () async {
+            // HAPUS TOKEN LOGIN BACKEND
+            await AuthService.logout();
 
-                  if (!context.mounted) return;
+            // RESET STATUS SESI PENDAMPING
+            DemoAuthStore.instance.isBackendPendampingLogin = false;
+            DemoAuthStore.instance.isNewPendampingLogin = false;
 
-                  // KEMBALI KE HALAMAN LOGIN
-                  Navigator.of(context).pushNamedAndRemoveUntil(
-                    '/login',
-                    (route) => false,
-                  );
-                } catch (error) {
-                  if (!context.mounted) return;
+            if (!context.mounted) return;
 
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Gagal keluar dari akun. Silakan coba lagi.',
-                      ),
-                    ),
-                  );
-                }
-              },
-            ),
+            // KEMBALI KE LANDING PAGE
+            Navigator.of(context)
+                .pushNamedAndRemoveUntil('/', (route) => false);
+          },
+        ),
       },
     );
   }
@@ -172,21 +185,18 @@ class IncluNivApp extends StatelessWidget {
 class _BerandaPendampingTerintegrasi extends StatelessWidget {
   final VoidCallback onLogout;
 
-  const _BerandaPendampingTerintegrasi({
-    required this.onLogout,
-  });
+  const _BerandaPendampingTerintegrasi({required this.onLogout});
 
   @override
   Widget build(BuildContext context) {
+    // CEK STATUS AKUN PENDAMPING
+    final bool isNewPendamping = DemoAuthStore.instance.isNewPendampingLogin;
+
     // FUNGSI BUKA JADWAL PENDAMPINGAN
-    void openJadwal([
-      jp.JadwalStatus tab = jp.JadwalStatus.akanDatang,
-    ]) {
+    void openJadwal([jp.JadwalStatus tab = jp.JadwalStatus.akanDatang]) {
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => JadwalPendampinganPage(
-            initialTab: tab,
-          ),
+          builder: (_) => JadwalPendampinganPage(initialTab: tab),
         ),
       );
     }
@@ -196,12 +206,8 @@ class _BerandaPendampingTerintegrasi extends StatelessWidget {
       onLogoutConfirmed: onLogout,
 
       additionalPages: {
-        PendampingMenu.jadwalKegiatan: (_) =>
-            const JadwalKegiatanPage(),
-
-        PendampingMenu.pengisianJadwal: (_) =>
-            const kegiatan.JadwalFormPage(),
-
+        PendampingMenu.jadwalKegiatan: (_) => const JadwalKegiatanPage(),
+        PendampingMenu.pengisianJadwal: (_) => const kegiatan.JadwalFormPage(),
         PendampingMenu.jadwalPendampingan: (_) =>
             const JadwalPendampinganPage(),
       },
@@ -211,9 +217,7 @@ class _BerandaPendampingTerintegrasi extends StatelessWidget {
 
         onJadwalPerkuliahanTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => const kegiatan.JadwalFormPage(),
-            ),
+            MaterialPageRoute(builder: (_) => const kegiatan.JadwalFormPage()),
           );
         },
 

@@ -50,7 +50,9 @@ class AuthService {
       );
     }
 
+    // Simpan token dan role setelah seluruh validasi berhasil
     await TokenStorage.saveToken(token);
+    await TokenStorage.saveRole(role);
 
     return user;
   }

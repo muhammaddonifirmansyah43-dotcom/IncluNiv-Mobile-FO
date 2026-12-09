@@ -2,21 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../core/mhs_colors.dart';
 import '../data/jadwal_model.dart';
-import '../data/jadwal_store.dart';
 import '../data/profil_store.dart';
-import '../widgets/jadwal_cards.dart';
+import '../data/pendampingan_model.dart';
+import '../data/pendampingan_store.dart';
 import '../widgets/jadwal_kosong.dart';
 import '../widgets/mhs_bars.dart';
 import '../widgets/mhs_button.dart';
 import '../widgets/stat_card.dart';
 import 'jadwal_page.dart';
+import 'pendampingan_page.dart';
 import 'profil_page.dart';
 
 /// Beranda mahasiswa difabel. Hanya konten halaman (tanpa sidebar/navigasi global).
 class BerandaMahasiswaPage extends StatelessWidget {
   const BerandaMahasiswaPage({super.key});
 
-  // Biru tombol utama (lebih tua dari biru default).
   static const Color _biruTombol = Color(0xFF0057C2);
 
   void _bukaProfil(BuildContext context) {
@@ -34,6 +34,17 @@ class BerandaMahasiswaPage extends StatelessWidget {
     ).push(MaterialPageRoute<void>(builder: (_) => JadwalPage(tabAwal: tab)));
   }
 
+  void _bukaPendampingan(
+    BuildContext context, [
+    PendampinganStatus status = PendampinganStatus.akanDatang,
+  ]) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PendampinganPage(statusAwal: status),
+      ),
+    );
+  }
+
   Widget _judul(String teks) => Padding(
     padding: const EdgeInsets.only(top: 22, bottom: 10),
     child: Text(teks, style: MhsText.section),
@@ -41,21 +52,23 @@ class BerandaMahasiswaPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final jadwalStore = JadwalStore.instance;
+    final pendampinganStore = PendampinganStore.instance;
     final profil = ProfilStore.instance;
 
     return Scaffold(
       backgroundColor: MhsColors.white,
       body: AnimatedBuilder(
-        animation: Listenable.merge([jadwalStore, profil]),
+        animation: Listenable.merge([pendampinganStore, profil]),
         builder: (context, _) {
-          final kosong = jadwalStore.kosong;
-          final berlangsung = jadwalStore.daftar(JadwalStatus.berlangsung);
-          final akanDatang = jadwalStore.daftar(JadwalStatus.akanDatang);
-          final selesai = jadwalStore.jumlah(JadwalStatus.selesai);
-
-          // Saat belum ada jadwal sama sekali, tampilkan strip "—".
-          String angka(int n) => kosong ? '—' : '$n';
+          final berlangsung = pendampinganStore.daftar(
+            PendampinganStatus.berlangsung,
+          );
+          final akanDatang = pendampinganStore.daftar(
+            PendampinganStatus.akanDatang,
+          );
+          final selesai = pendampinganStore.daftar(PendampinganStatus.selesai);
+          final kosong = pendampinganStore.kosong;
+          String angka(int jumlah) => kosong ? '-' : jumlah.toString();
 
           return Column(
             children: [
@@ -78,6 +91,8 @@ class BerandaMahasiswaPage extends StatelessWidget {
                         style: MhsText.body,
                       ),
                       const SizedBox(height: 18),
+
+                      // Statistik khusus jadwal pendampingan.
                       Row(
                         children: [
                           Expanded(
@@ -90,7 +105,7 @@ class BerandaMahasiswaPage extends StatelessWidget {
                               background: MhsColors.white,
                               valueColor: MhsColors.navy,
                               labelColor: MhsColors.navy,
-                              onTap: () => _bukaJadwal(context),
+                              onTap: () => _bukaPendampingan(context),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -105,9 +120,9 @@ class BerandaMahasiswaPage extends StatelessWidget {
                               valueColor: MhsColors.orange,
                               labelColor: MhsColors.orange,
                               orangeDot: true,
-                              onTap: () => _bukaJadwal(
+                              onTap: () => _bukaPendampingan(
                                 context,
-                                JadwalStatus.berlangsung,
+                                PendampinganStatus.berlangsung,
                               ),
                             ),
                           ),
@@ -117,66 +132,98 @@ class BerandaMahasiswaPage extends StatelessWidget {
                               icon: Icons.check_rounded,
                               iconBackground: const Color(0x33FFFFFF),
                               iconColor: MhsColors.white,
-                              value: angka(selesai),
+                              value: angka(selesai.length),
                               label: 'Selesai',
                               background: MhsColors.navy,
                               valueColor: MhsColors.white,
                               labelColor: MhsColors.white,
-                              onTap: () =>
-                                  _bukaJadwal(context, JadwalStatus.selesai),
+                              onTap: () => _bukaPendampingan(
+                                context,
+                                PendampinganStatus.selesai,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 16),
-                      MhsButton(
-                        label: 'Jadwal Perkuliahan',
-                        icon: Icons.event_note_rounded,
-                        background: _biruTombol,
-                        onPressed: () => _bukaJadwal(context),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: MhsButton(
+                              label: 'Jadwal Kegiatan',
+                              icon: Icons.event_note_rounded,
+                              background: _biruTombol,
+                              onPressed: () => _bukaJadwal(context),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: MhsButton(
+                              label: 'Jadwal Pendampingan',
+                              icon: Icons.groups_rounded,
+                              background: MhsColors.orange,
+                              onPressed: () => _bukaPendampingan(context),
+                            ),
+                          ),
+                        ],
                       ),
-                      if (berlangsung.isEmpty && akanDatang.isEmpty)
+                      if (pendampinganStore.sedangMemuat &&
+                          pendampinganStore.semua.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 28),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (pendampinganStore.pesanError != null &&
+                          pendampinganStore.semua.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 24),
+                          child: Center(
+                            child: Text(
+                              'Data pendampingan belum dapat dimuat.',
+                              textAlign: TextAlign.center,
+                              style: MhsText.body,
+                            ),
+                          ),
+                        )
+                      else if (berlangsung.isEmpty && akanDatang.isEmpty)
                         Center(
                           child: JadwalKosongView(
-                            pesan: kosong
-                                ? null
-                                : 'Tidak ada pendampingan yang sedang '
-                                      'berlangsung atau akan datang.',
+                            pesan:
+                                'Belum ada pendampingan yang sedang '
+                                'berlangsung atau akan datang.',
                           ),
                         )
                       else ...[
                         if (berlangsung.isNotEmpty) ...[
                           _judul('Pendampingan Sedang Berlangsung'),
-                          for (final j in berlangsung)
+                          for (final item in berlangsung)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: JadwalRingkasCard(
-                                jadwal: j,
-                                onLihatDetail: () => _bukaJadwal(
+                              child: _KartuPendampinganRingkas(
+                                item: item,
+                                onTap: () => _bukaPendampingan(
                                   context,
-                                  JadwalStatus.berlangsung,
+                                  PendampinganStatus.berlangsung,
                                 ),
                               ),
                             ),
                         ],
                         if (akanDatang.isNotEmpty) ...[
                           _judul('Pendampingan Akan Datang'),
-                          for (final j in akanDatang.take(3))
+                          for (final item in akanDatang.take(3))
                             Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: JadwalRingkasCard(
-                                jadwal: j,
-                                onLihatDetail: () => _bukaJadwal(
-                                  context,
-                                  JadwalStatus.akanDatang,
-                                ),
+                              child: _KartuPendampinganRingkas(
+                                item: item,
+                                onTap: () => _bukaPendampingan(context),
                               ),
                             ),
                           if (akanDatang.length > 3)
                             Align(
                               alignment: Alignment.centerRight,
                               child: TextButton(
-                                onPressed: () => _bukaJadwal(context),
+                                onPressed: () => _bukaPendampingan(context),
                                 child: const Text('Lihat semua'),
                               ),
                             ),
@@ -190,6 +237,104 @@ class BerandaMahasiswaPage extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _KartuPendampinganRingkas extends StatelessWidget {
+  const _KartuPendampinganRingkas({required this.item, required this.onTap});
+
+  final Pendampingan item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = item.statusPada();
+    final warna = status == PendampinganStatus.berlangsung
+        ? MhsColors.orange
+        : const Color(0xFF0057C2);
+
+    return Material(
+      color: const Color(0xFFEEF3FF),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFDCE6FA)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item.namaPendamping,
+                      style: const TextStyle(
+                        color: MhsColors.navy,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: warna.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      item.labelStatus,
+                      style: TextStyle(
+                        color: warna,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _InfoRingkas(
+                ikon: Icons.calendar_today_rounded,
+                teks: item.hariTanggal,
+              ),
+              const SizedBox(height: 7),
+              _InfoRingkas(
+                ikon: Icons.access_time_rounded,
+                teks: item.rentangJam,
+              ),
+              const SizedBox(height: 7),
+              _InfoRingkas(ikon: Icons.location_on_outlined, teks: item.lokasi),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoRingkas extends StatelessWidget {
+  const _InfoRingkas({required this.ikon, required this.teks});
+
+  final IconData ikon;
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(ikon, size: 16, color: MhsColors.blue),
+        const SizedBox(width: 8),
+        Expanded(child: Text(teks, style: MhsText.body)),
+      ],
     );
   }
 }
