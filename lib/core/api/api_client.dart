@@ -1,4 +1,4 @@
-
+﻿
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -26,6 +26,7 @@ class ApiClient {
     String endpoint, {
     Map<String, dynamic>? body,
     bool requiresAuth = true,
+    Map<String, String>? extraHeaders,
   }) async {
     final uri = Uri.parse('${ApiConfig.baseUrl}$endpoint');
 
@@ -42,6 +43,10 @@ class ApiClient {
       'Content-Type': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
     };
+
+    if (extraHeaders != null) {
+      headers.addAll(extraHeaders);
+    }
 
     final request = http.Request(method, uri);
     request.headers.addAll(headers);
@@ -167,14 +172,19 @@ class ApiClient {
     String endpoint,
     Map<String, dynamic> body, {
     bool requiresAuth = true,
+    String? idempotencyKey,
   }) {
     return request(
       'POST',
       endpoint,
       body: body,
       requiresAuth: requiresAuth,
+      extraHeaders: idempotencyKey == null
+          ? null
+          : {'Idempotency-Key': idempotencyKey},
     );
-  }
+
+    }
 
   static Future<Map<String, dynamic>> patch(
     String endpoint, {
@@ -193,3 +203,6 @@ class ApiClient {
     return request('DELETE', endpoint);
   }
 }
+
+
+

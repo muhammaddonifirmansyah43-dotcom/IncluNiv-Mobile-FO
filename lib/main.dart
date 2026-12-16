@@ -14,6 +14,7 @@ import 'features/auth/register/register_page.dart';
 import 'services/auth_service.dart';
 import 'services/mentor_profile_service.dart';
 import 'shared/models/pendamping_profile_store.dart';
+import 'shared/models/demo_auth_store.dart';
 
 // ==========================================
 // MAHASISWA DIFABEL
@@ -190,7 +191,6 @@ class _BerandaPendampingTerintegrasi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // CEK STATUS AKUN PENDAMPING
-    final bool isNewPendamping = DemoAuthStore.instance.isNewPendampingLogin;
 
     // FUNGSI BUKA JADWAL PENDAMPINGAN
     void openJadwal([jp.JadwalStatus tab = jp.JadwalStatus.akanDatang]) {
