@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 
 import '../../controller/jadwal_controller.dart';
 import '../../data/jadwal_dummy.dart';
@@ -79,13 +79,6 @@ class _JadwalPendampinganPageState extends State<JadwalPendampinganPage> {
 
     if (DemoAuthStore.instance.isBackendPendampingLogin) {
       try {
-        if (item.startAt == null || item.endAt == null) {
-          throw Exception(
-            'Waktu penugasan tidak tersedia. '
-            'Silakan muat ulang jadwal.',
-          );
-        }
-
         final assignmentId = int.tryParse(item.id);
 
         if (assignmentId == null) {
@@ -94,8 +87,6 @@ class _JadwalPendampinganPageState extends State<JadwalPendampinganPage> {
 
         await PermissionService.createPermission(
           reason: alasan,
-          startAt: item.startAt!,
-          endAt: item.endAt!,
           assignmentId: assignmentId,
         );
 
@@ -300,3 +291,4 @@ class _JadwalPendampinganPageState extends State<JadwalPendampinganPage> {
     );
   }
 }
+

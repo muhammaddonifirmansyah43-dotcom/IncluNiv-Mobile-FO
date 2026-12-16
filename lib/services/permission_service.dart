@@ -1,23 +1,16 @@
-
+﻿
 import '../core/api/api_client.dart';
 
 class PermissionService {
   // Mengajukan izin pendamping.
   static Future<Map<String, dynamic>> createPermission({
     required String reason,
-    required DateTime startAt,
-    required DateTime endAt,
-    int? assignmentId,
+    required int assignmentId,
   }) async {
     final body = <String, dynamic>{
       'reason': reason.trim(),
-      'startAt': startAt.toUtc().toIso8601String(),
-      'endAt': endAt.toUtc().toIso8601String(),
+      'assignmentId': assignmentId,
     };
-
-    if (assignmentId != null) {
-      body['assignmentId'] = assignmentId;
-    }
 
     final response = await ApiClient.post(
       '/api/permissions',
@@ -36,3 +29,4 @@ class PermissionService {
     return data;
   }
 }
+
