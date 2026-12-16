@@ -1,4 +1,4 @@
-import '../../../../core/api/api_client.dart';
+﻿import '../../../../core/api/api_client.dart';
 
 class JadwalKegiatanService {
   static const String _endpoint = '/api/mentors/me/schedules';
@@ -23,13 +23,20 @@ class JadwalKegiatanService {
     required String jamSelesai,
     String? lokasi,
   }) async {
-    final response = await ApiClient.post(_endpoint, {
-      'courseName': mataKuliah,
-      'dayOfWeek': hari,
-      'startTime': jamMulai,
-      'endTime': jamSelesai,
-      'location': lokasi,
-    });
+    final idempotencyKey =
+        'mentor-schedule-${DateTime.now().microsecondsSinceEpoch}';
+
+    final response = await ApiClient.post(
+      _endpoint,
+      {
+        'courseName': mataKuliah,
+        'dayOfWeek': hari,
+        'startTime': jamMulai,
+        'endTime': jamSelesai,
+        'location': lokasi,
+      },
+      idempotencyKey: idempotencyKey,
+    );
 
     final data = response['data'];
 
@@ -45,3 +52,4 @@ class JadwalKegiatanService {
     await ApiClient.delete('$_endpoint/$id');
   }
 }
+
